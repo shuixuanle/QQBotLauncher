@@ -58,8 +58,15 @@ def main() -> int:
     mgr_tree = ast.parse(mgr_src)
 
     print("[1] 设置项与两个入口")
-    check("  定义了 SETTINGS_FORCE_STOP_ON_CLOSE",
-          'SETTINGS_FORCE_STOP_ON_CLOSE = "process/force_stop_on_close"' in src)
+    #  2026-10-23：SETTINGS_* 常量搬到了 app/ui/settings_keys.py（为了让拆分模块也能
+    #  import，且不成环），main_window.py 里改成 from ... import，名字依旧在。
+    keys_src = (ROOT / "app" / "ui" / "settings_keys.py")
+    keys_text = keys_src.read_text(encoding="utf-8") if keys_src.exists() else ""
+    check("  有 SETTINGS_FORCE_STOP_ON_CLOSE（定义在 settings_keys 或 main_window）",
+          'SETTINGS_FORCE_STOP_ON_CLOSE = "process/force_stop_on_close"' in keys_text
+          or 'SETTINGS_FORCE_STOP_ON_CLOSE = "process/force_stop_on_close"' in src)
+    check("  main_window 里仍然能拿到这个名字（import 了）",
+          "SETTINGS_FORCE_STOP_ON_CLOSE" in src)
     check("  视图菜单里有该动作",
           "self.view_menu.addAction(self.action_force_stop_on_close)" in src)
     check("  动作是可勾选的", "action_force_stop_on_close.setCheckable(True)" in src)

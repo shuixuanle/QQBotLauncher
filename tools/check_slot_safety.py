@@ -32,12 +32,15 @@ MUST_GUARD = {
         "_apply_pane_sizes",      # 重建/拖动后套比例
         "_on_layout_button",      # 布局按钮（菜单构建里会遍历窗格）
     ),
+    "app/ui/layout_menu.py": (
+        "_rebuild_layout_menu",   # 每次展开「视图 → 分屏布局」都会重建（2026-10-23 拆出）
+    ),
     "app/ui/program_widget.py": (
         "_on_scrolled",           # valueChanged（滚动/布局变化时连续触发）
         "_rerender_all",          # 换主题重画
     ),
     "app/ui/main_window.py": (
-        "_rebuild_layout_menu",   # 每次展开菜单都会重建
+
     ),
 }
 

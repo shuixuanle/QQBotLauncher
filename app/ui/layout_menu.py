@@ -1,0 +1,371 @@
+# -*- coding: utf-8 -*-
+"""分屏布局菜单与布局状态（从 main_window.py 拆出来的第 2 块，2026-10-23）。
+
+这里是 MainWindow 的一部分方法（**mixin**），保持行为不变：只把"布局菜单怎么建、
+布局怎么套用、比例怎么记"这类逻辑从主窗口文件里挪出来，单个文件不至于过大。
+
+包含：
+    · 布局模板列表 / 当前窗口对应的 BotTab / 布局操作的目标机器人
+    · 「视图 → 分屏布局」子菜单的构建（含勾选态与"目标：X"提示）
+    · 套用模板（单个 / 全部）、恢复默认、重排后刷新
+    · 每个 bot 的布局偏好（kind / 自定义树）与窗格比例的读写（QSettings）
+"""
+
+from typing import List, Optional
+
+from PyQt6.QtGui import QAction
+
+from app import layout as layout_model
+from app.ui.bot_tab import BotTab
+from app.ui.settings_keys import SETTINGS_SPLIT_PREFIX
+
+
+class LayoutMenuMixin:
+    """主窗口的"布局"半边（由 MainWindow 继承，方法体与拆分前完全一致）。"""
+
+    def _layout_kinds(self) -> List[str]:
+        """可选的布局模板（顺序即菜单顺序）。"""
+        return [
+            layout_model.KIND_V,
+            layout_model.KIND_H,
+            layout_model.KIND_H_LEFT_V,
+            layout_model.KIND_H_RIGHT_V,
+            layout_model.KIND_TABS,
+            layout_model.KIND_SINGLE,
+        ]
+
+    def _current_layout_tab(self) -> Optional[BotTab]:
+        """当前窗口对应的 BotTab（没有打开窗口时返回 None）。"""
+        return self.current_tab()
+
+    def _layout_target_bot_id(self) -> str:
+        """布局操作的目标机器人：优先当前窗口，其次左栏选中项。"""
+        return self._current_bot_id() or self._nav_selected_bot_id() or ""
+
+    def _rebuild_layout_menu(self) -> None:
+        """重建「视图 → 分屏布局」子菜单（aboutToShow 的槽）。
+
+        每次展开菜单都会跑，里面要问当前窗口的布局 —— 窗口可能正好在重建
+        （控件已 deleteLater）。异常不许冒出去：PyQt6 对槽里的未捕获异常会
+        直接终止进程。所以整段包在 _rebuild_layout_menu_impl() 里兜底。
+        """
+        try:
+            self._rebuild_layout_menu_impl()
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+
+    def _rebuild_layout_menu_impl(self) -> None:
+        """真正干活的版本（只由上面的槽调用）。"""
+        menu = getattr(self, "layout_menu", None)
+        if menu is None:
+            return
+        menu.clear()
+
+        bot_id = self._layout_target_bot_id()
+        bot = self.config.get_bot(bot_id) if bot_id else None
+        tab = self.tab_for(bot_id) if bot_id else None
+        current = tab.layout_kind() if tab is not None else ""
+
+        header = QAction(
+            "目标：{}".format(bot.name if bot is not None else "（未选中机器人）"), menu
+        )
+        header.setEnabled(False)
+        menu.addAction(header)
+        if bot is not None:
+            status = self.bot_status_of(bot.id)
+            info = QAction(
+                "{} 个程序　{}".format(status.total, "窗口已打开" if status.opened else "窗口未打开"),
+                menu,
+            )
+            info.setEnabled(False)
+            menu.addAction(info)
+        menu.addSeparator()
+
+        for kind in self._layout_kinds():
+            action = QAction(layout_model.LAYOUT_KIND_LABELS.get(kind, kind), menu)
+            action.setCheckable(True)
+            action.setChecked(bool(current) and kind == current)
+            action.setEnabled(bool(bot_id))
+            action.triggered.connect(lambda _checked=False, k=kind: self.apply_layout(k))
+            menu.addAction(action)
+
+        menu.addSeparator()
+        custom = QAction("自定义（拖出来的布局）", menu)
+        custom.setEnabled(False)
+        custom.setCheckable(True)
+        custom.setChecked(current == layout_model.KIND_CUSTOM)
+        menu.addAction(custom)
+
+        reset = QAction("恢复默认布局", menu)
+        reset.setEnabled(bool(bot_id))
+        reset.triggered.connect(self.reset_layout)
+        menu.addAction(reset)
+
+        menu.addSeparator()
+        apply_all = QAction("应用到全部机器人", menu)
+        apply_all.setEnabled(bool(self.config.bots))
+        apply_all.setToolTip("把当前模板应用到配置里的每个机器人（并记住，下次打开窗口即生效）")
+        apply_all.triggered.connect(lambda: self.apply_layout_to_all(current or layout_model.KIND_V))
+        menu.addAction(apply_all)
+
+        if tab is not None:
+            describe = QAction("当前：{}".format(tab.layout_description()), menu)
+            describe.setEnabled(False)
+            menu.addAction(describe)
+
+    def apply_layout(self, kind: str) -> bool:
+        """切换当前机器人的分屏布局（窗口已打开时立即生效并记住）。"""
+        bot_id = self._layout_target_bot_id()
+        if not bot_id:
+            self.statusBar().showMessage("请先打开或选中一个机器人。", 4000)
+            return False
+        tab = self.tab_for(bot_id)
+        if tab is not None:
+            ok = tab.set_layout(kind, notify=True)
+            if ok:
+                self._after_layout_changed(bot_id, kind)
+            return ok
+        # 窗口没打开：先记进 QSettings，下次打开该窗口时按此布局渲染
+        self._remember_layout_kind(bot_id, kind)
+        bot = self.config.get_bot(bot_id)
+        self.statusBar().showMessage(
+            "「{}」的布局已记录为：{}（打开窗口后生效）".format(
+                bot.name if bot is not None else bot_id,
+                layout_model.LAYOUT_KIND_LABELS.get(kind, kind),
+            ),
+            6000,
+        )
+        return True
+
+    def reset_layout(self) -> bool:
+        """恢复当前机器人的默认布局。"""
+        bot_id = self._layout_target_bot_id()
+        if not bot_id:
+            return False
+        tab = self.tab_for(bot_id)
+        if tab is None:
+            self._forget_layout(bot_id)
+            self.statusBar().showMessage("已恢复默认布局（窗口未打开，下次打开生效）。", 5000)
+            return True
+        ok = tab.reset_layout()
+        if ok:
+            self._after_layout_changed(bot_id, tab.layout_kind())
+        return ok
+
+    def apply_layout_to_all(self, kind: str) -> int:
+        """把一个布局模板应用到所有机器人（已打开的立即生效，未打开的记进设置）。"""
+        count = 0
+        for bot in self.config.bots:
+            tab = self.tab_for(bot.id)
+            if tab is not None:
+                if tab.set_layout(kind, notify=True):
+                    self._after_layout_changed(bot.id, kind)
+                    count += 1
+            else:
+                self._remember_layout_kind(bot.id, kind)
+                count += 1
+        self.statusBar().showMessage(
+            "已把布局「{}」应用到 {} 个机器人。".format(
+                layout_model.LAYOUT_KIND_LABELS.get(kind, kind), count
+            ),
+            6000,
+        )
+        return count
+
+    def _after_layout_changed(self, bot_id: str, kind: str) -> None:
+        """布局切换后：记录模板名 + 刷新菜单/提示。"""
+        if kind and kind != layout_model.KIND_CUSTOM:
+            self._remember_layout_kind(bot_id, kind)
+        else:
+            self._remember_layout_tree(bot_id, self.tab_for(bot_id))
+        self._rebuild_layout_menu()
+        self._schedule_nav_refresh(bot_id)
+
+    def _remember_layout_kind(self, bot_id: str, kind: str) -> None:
+        """把布局模板名写进 QSettings（本机界面偏好）。"""
+        if not bot_id:
+            return
+        try:
+            self._settings.setValue(layout_model.settings_layout_key(bot_id), str(kind))
+            # 模板布局不再需要自定义树
+            if kind != layout_model.KIND_CUSTOM:
+                self._settings.remove(layout_model.settings_tree_key(bot_id))
+            self._settings.sync()
+        except (TypeError, ValueError):
+            pass
+
+    def _remember_layout_tree(self, bot_id: str, tab: Optional[BotTab]) -> None:
+        """把自定义布局树写进 QSettings。"""
+        if not bot_id or tab is None:
+            return
+        try:
+            self._settings.setValue(
+                layout_model.settings_layout_key(bot_id), layout_model.KIND_CUSTOM
+            )
+            self._settings.setValue(
+                layout_model.settings_tree_key(bot_id),
+                layout_model.tree_to_json(tab.layout_tree()),
+            )
+            self._settings.sync()
+        except (TypeError, ValueError):
+            pass
+
+    def _forget_layout(self, bot_id: str) -> None:
+        """清掉某个机器人的布局偏好（恢复默认 / 删除机器人时用）。"""
+        if not bot_id:
+            return
+        try:
+            for prefix in layout_model.SETTINGS_PANE_PREFIXES:
+                if prefix == layout_model.SETTINGS_PANE_SIZES:
+                    # 尺寸键带子路径，需要按前缀清理
+                    for key in list(self._settings.allKeys()):
+                        if key.startswith(prefix + bot_id):
+                            self._settings.remove(key)
+                    continue
+                self._settings.remove(prefix + bot_id)
+            self._settings.sync()
+        except (TypeError, ValueError):
+            pass
+
+    def _restore_pane_layout(self, bot_id: str, tab: BotTab) -> bool:
+        """打开窗口时套用 QSettings 里的布局偏好（模板 / 自定义树 / 比例 / 焦点）。"""
+        restored = False
+        try:
+            kind = str(
+                self._settings.value(layout_model.settings_layout_key(bot_id), "") or ""
+            ).strip()
+            if kind == layout_model.KIND_CUSTOM:
+                tree = layout_model.tree_from_json(
+                    self._settings.value(layout_model.settings_tree_key(bot_id), "")
+                )
+                if tree is not None:
+                    restored = tab.apply_layout_tree(tree, notify=False)
+            elif kind:
+                restored = tab.set_layout(kind, notify=False)
+
+            sizes = self._settings.value(layout_model.settings_sizes_key(bot_id), None)
+            if isinstance(sizes, dict) and sizes:
+                tab.set_pane_sizes(sizes)
+                restored = True
+            elif sizes:
+                # QSettings 有时把字典读成字符串，这里忽略即可（比例退回默认）
+                pass
+
+            focus_key = str(
+                self._settings.value(layout_model.settings_focus_key(bot_id), "") or ""
+            ).strip()
+            if focus_key:
+                tab.focus_program(focus_key, scroll=False)
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return restored
+        return restored
+
+    def _save_pane_layout(self, bot_id: str, tab: Optional[BotTab] = None) -> None:
+        """把当前布局（模板 / 自定义树 / 比例 / 焦点）写进 QSettings。"""
+        target = tab if tab is not None else self.tab_for(bot_id)
+        if target is None or not bot_id:
+            return
+        kind = target.layout_kind()
+        if kind == layout_model.KIND_CUSTOM:
+            self._remember_layout_tree(bot_id, target)
+        else:
+            self._remember_layout_kind(bot_id, kind)
+        try:
+            sizes = target.pane_sizes()
+            if sizes:
+                self._settings.setValue(layout_model.settings_sizes_key(bot_id), sizes)
+            focused = target.focused_program()
+            if focused:
+                self._settings.setValue(layout_model.settings_focus_key(bot_id), focused)
+            self._settings.sync()
+        except (TypeError, ValueError):
+            pass
+
+    def _on_tab_layout_changed(self, bot_id: str, _kind: str) -> None:
+        """BotTab 报告布局或比例变化：立刻持久化。"""
+        self._save_pane_layout(bot_id)
+        self._rebuild_layout_menu()
+
+    def _apply_layout_for_bot(self, bot_id: str, kind: str) -> bool:
+        """对指定机器人套用布局模板（左栏右键菜单用）。"""
+        if not bot_id:
+            return False
+        tab = self.tab_for(bot_id)
+        if tab is not None:
+            ok = tab.set_layout(kind, notify=True)
+            if ok:
+                self._after_layout_changed(bot_id, kind)
+            return ok
+        self._remember_layout_kind(bot_id, kind)
+        bot = self.config.get_bot(bot_id)
+        self.statusBar().showMessage(
+            "「{}」的布局已记录：{}（打开窗口后生效）".format(
+                bot.name if bot is not None else bot_id,
+                layout_model.LAYOUT_KIND_LABELS.get(kind, kind),
+            ),
+            5000,
+        )
+        return True
+
+    def _reset_layout_for_bot(self, bot_id: str) -> bool:
+        """对指定机器人恢复默认布局（左栏右键菜单用）。"""
+        if not bot_id:
+            return False
+        tab = self.tab_for(bot_id)
+        if tab is None:
+            self._forget_layout(bot_id)
+            return True
+        ok = tab.reset_layout()
+        if ok:
+            self._forget_layout(bot_id)
+            self._save_pane_layout(bot_id, tab)
+            self._rebuild_layout_menu()
+        return ok
+
+    def _save_split_state(self, bot_id: str) -> None:
+        tab = self._tabs.get(bot_id)
+        if tab is None:
+            return
+        sizes = tab.split_sizes()
+        if sizes:
+            self._settings.setValue(SETTINGS_SPLIT_PREFIX + bot_id, sizes)
+
+    def _apply_layout_from_dialog(self, dialog: "EditBotDialog") -> bool:
+        """把编辑对话框里选的「布局模板」立即套到已打开的窗口上（N4）。
+
+        布局写在 QSettings（`pane/layout/<bot_id>`），与「视图 → 分屏布局」
+        菜单共用一份记忆；这里只做**实时生效**：窗口已打开就直接换布局，
+        没打开则什么都不用做（下次打开时自然按新模板构建）。
+
+        返回是否真的套用了（用于状态栏提示与自检）。
+        """
+        try:
+            if not dialog.layout_template_applied():
+                return False
+            bot_id = dialog.bot_id()
+            kind = dialog.selected_layout_kind()
+        except (AttributeError, TypeError):
+            return False
+        if not bot_id:
+            return False
+
+        # 写记忆（空串 = 回到「自动」，交给 _forget_layout 清理）
+        if kind:
+            self._remember_layout_kind(bot_id, kind)
+        else:
+            self._forget_layout(bot_id)
+
+        tab = self._tabs.get(bot_id)
+        if tab is None:
+            self._rebuild_layout_menu()
+            return False
+        try:
+            if kind:
+                changed = tab.set_layout(kind, notify=False)
+            else:
+                changed = tab.reset_layout()
+        except (AttributeError, TypeError, RuntimeError):
+            changed = False
+        self._rebuild_layout_menu()
+        self._schedule_nav_refresh(bot_id)
+        return bool(changed)
