@@ -25,6 +25,20 @@ WINDOW = ROOT / "app" / "ui" / "main_window.py"
 failures = []
 
 
+def combined_nav_source() -> str:
+    """main_window.py + nav_panel.py + nav_support.py 的源码拼接（2026-10-23 拆分后）。
+
+    导航方法搬到了 nav_panel.py、公用件搬到了 nav_support.py —— 本检查器的断言
+    大多是"某段代码在不在"（字符串包含 / 简单切片），拼接后照旧成立。
+    """
+    parts = []
+    for name in ("main_window.py", "nav_panel.py", "nav_support.py"):
+        path = ROOT / "app" / "ui" / name
+        if path.exists():
+            parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def check(label: str, cond: bool, detail: str = "") -> None:
     print(("  [OK]   " if cond else "  [FAIL] ") + label + (("  " + detail) if detail else ""))
     if not cond:
@@ -45,7 +59,7 @@ def main() -> int:
     if not WINDOW.exists():
         print("\n结果：失败项 = {}".format(failures))
         return 1
-    src = WINDOW.read_text(encoding="utf-8")
+    src = combined_nav_source()
 
     print("\n[1] 左栏树：长名字要省略，不许横向滚动")
     check("关掉了横向滚动条（ScrollBarAlwaysOff）",

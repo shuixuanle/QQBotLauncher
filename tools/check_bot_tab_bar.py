@@ -42,7 +42,8 @@ def main_window_source() -> str:
 
 
 #: 拆分后 MainWindow 的方法分散在这几个模块里（2026-10-23）
-UI_MODULES = ("main_window.py", "toolbar.py", "layout_menu.py")
+UI_MODULES = ("main_window.py", "toolbar.py", "layout_menu.py",
+              "nav_panel.py", "nav_support.py")
 
 
 def ui_sources():
@@ -196,18 +197,18 @@ def main() -> int:
         f_src = ast.get_source_segment(src, fn) or "" if fn else ""
         check("  {} 里调用了 {}".format(name, needle), needle in f_src)
 
-    restore = methods.get("_restore_nav_state")
-    r_src = ast.get_source_segment(src, restore) or "" if restore else ""
+    restore_f, restore_seg = ui_find_method("_restore_nav_state")
+    r_src = restore_seg
     check("  _restore_nav_state 里同步可见性",
           "_update_bot_tab_bar_visible()" in r_src and "_nav_state_applied" in r_src)
-    nav = methods.get("toggle_nav")
-    n_src = ast.get_source_segment(src, nav) or "" if nav else ""
+    nav_f, nav_seg = ui_find_method("toggle_nav")
+    n_src = nav_seg
     check("  toggle_nav 里同步可见性", "_update_bot_tab_bar_visible()" in n_src)
 
     pref = methods.get("_restore_bot_tab_bar_preference")
     check("存在 _restore_bot_tab_bar_preference（启动还原）", pref is not None)
-    schedule = methods.get("_schedule_nav_restore")
-    sc_src = ast.get_source_segment(src, schedule) or "" if schedule else ""
+    schedule_f, schedule_seg = ui_find_method("_schedule_nav_restore")
+    sc_src = schedule_seg
     check("  _schedule_nav_restore 里调用了它",
           "_restore_bot_tab_bar_preference()" in sc_src)
 
@@ -243,8 +244,8 @@ def main() -> int:
     check("  它接到 open_all_windows", "open_all_windows)" in src)
     check("  _build_toolbar 里调用了 _build_bot_bar",
           "_build_bot_bar()" in ui_find_method("_build_toolbar")[1])
-    vis_fn = methods.get("_update_bot_tab_bar_visible")
-    vis_src = ast.get_source_segment(src, vis_fn) or "" if vis_fn else ""
+    vis_fn_f, vis_fn_seg = ui_find_method("_update_bot_tab_bar_visible")
+    vis_src = vis_fn_seg
     check("  可见性里包含 bot_bar", "bot_bar" in vis_src)
     check("  工具条不要求「已打开窗口」（与标签栏区别）",
           "nav_collapsed or forced" in vis_src)
@@ -299,8 +300,8 @@ def main() -> int:
     check("  全局动作排在最后（用得最少、影响面最大）",
           bot_actions[-1:] == ["action_stop_all"],
           "尾部：{}".format(bot_actions[-3:]))
-    vis_fn2 = methods.get("_update_bot_tab_bar_visible")
-    vis_src2 = ast.get_source_segment(src, vis_fn2) or "" if vis_fn2 else ""
+    vis_fn2_f, vis_fn2_seg = ui_find_method("_update_bot_tab_bar_visible")
+    vis_src2 = vis_fn2_seg
     check("  可见性逻辑不再隐藏 Bot 工具条（常显）",
           "bot_bar.setVisible(True)" in vis_src2)
 
