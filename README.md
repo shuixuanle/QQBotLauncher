@@ -1271,8 +1271,15 @@ QQBot启动管理器/
 │       ├── theme.py             # 外观令牌：模式解析（system→light/dark）、**颜色角色表**、
 │       │                        #   各控件样式表、日志区控件调色板（颜色唯一出处）；
 │       │                        #   自定义配色（工作台调出来的）也在这里读
-│       ├── main_window.py       # 主窗口：工具栏、左侧竖栏导航、实例区、布局/外观菜单、QSettings
-│       ├── bot_tab.py           # 单个 Bot 的实例区：递归窗格树（PaneWidget）+ 布局切换
+│       ├── main_window.py       # 主窗口主体：菜单、实例区、各对话框入口（下面几个 mixin 都挂在它上面）
+│       ├── toolbar.py           # 顶部工具栏 + 「当前 Bot ▾」「启动全部 ▾」两个下拉菜单（ToolbarMixin）
+│       ├── nav_panel.py         # 左侧竖栏导航：建树/刷新/选中/右键/折叠/宽度（NavPanelMixin）
+│       ├── nav_support.py       # 导航公用件：宽度常量、树角色、状态点、格式化函数
+│       ├── layout_menu.py       # 「视图 → 分屏布局」菜单与布局记忆（LayoutMenuMixin）
+│       ├── settings_io.py       # 记住/还原窗口状态：几何、打开的窗口、布局比例（SettingsIOMixin）
+│       ├── settings_keys.py     # QSettings 的键名（各拆分模块共用，避免互相 import）
+│       ├── bot_tab.py           # 单个 Bot 的实例区：控制条 + 布局树 + 布局切换（BotTab）
+│       ├── pane_widget.py       # 一个日志窗格：标题/状态/操作按钮/日志视图（PaneWidget）
 │       ├── program_widget.py    # 只读日志窗口：append_log()、ANSI 上色、主题自适应（控件调色板）
 │       ├── edit_bot_dialog.py   # 新建/编辑 Bot 的对话框（程序可动态增删）
 │       ├── bot_list_dialog.py   # 「查看已有 bot」对话框（状态列表 + 批量操作）
