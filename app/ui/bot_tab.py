@@ -386,6 +386,9 @@ class BotTab(QWidget):
         "只看该程序就是只看左侧高光对应的程序，同时底下的那排标签去掉"。
         `program_id` 由调用方（布局菜单）传左栏高亮的那一个。
         """
+        #  「单窗格」已下线（2026-10-23）→ 旧调用一律按「单窗格 + 全部标签」处理 ✅
+        if (kind or "").strip() == layout_model.KIND_SINGLE:
+            kind = layout_model.KIND_TABS
         program_ids = [program.id for program in self._programs_in_order()]
         chosen = self._primary_program_id()
         if kind == layout_model.KIND_SINGLE:

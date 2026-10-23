@@ -76,6 +76,7 @@ __all__ = [
     "tree_to_dict",
     "tree_to_json",
     "tree_from_json",
+    "normalize_kind",
     "settings_layout_key",
     "settings_tree_key",
     "settings_sizes_key",
@@ -129,7 +130,10 @@ LAYOUT_KIND_LABELS: Dict[str, str] = {
     KIND_H_LEFT_V: "左右分，左侧再上下分",
     KIND_H_RIGHT_V: "左右分，右侧再上下分",
     KIND_TABS: "单窗格 + 全部标签",
-    KIND_SINGLE: "单窗格",         # 一个窗格，显示"当前焦点那个程序"；切焦点就换显示（真机 2026-10-23 改名）
+    #  「单窗格」已下线（真机 2026-10-23）：它的实现是"切程序就重建整块"，
+    #  实测会导致切换时日志消失 ✗，用户明确要求删除。常量保留只为兼容旧偏好
+    #  （读到 KIND_SINGLE 时按「单窗格 + 全部标签」处理，见 normalize_kind）。
+    # KIND_SINGLE: "单窗格",
     KIND_CUSTOM: "自定义（拖出来的布局）",
 }
 
@@ -154,6 +158,15 @@ SETTINGS_PANE_PREFIXES: Tuple[str, ...] = (
     SETTINGS_PANE_SIZES,
     SETTINGS_PANE_FOCUS,
 )
+
+
+def normalize_kind(kind: str) -> str:
+    """"单窗格"已下线（2026-10-23）：读到它统一按「单窗格 + 全部标签」处理。
+
+    这样老用户存过 single 的偏好不会失效，也不会因为菜单里没有它而显示异常 ✅
+    """
+    text = (kind or "").strip()
+    return KIND_TABS if text == KIND_SINGLE else text
 
 
 def settings_layout_key(bot_id: str) -> str:

@@ -209,9 +209,9 @@ class LayoutMenuMixin:
             return False
         kind = ""
         try:
-            kind = str(self._settings.value(
+            kind = layout_model.normalize_kind(str(self._settings.value(
                 layout_model.settings_program_layout_key(bot_id, program_id),
-                "") or "").strip()
+                "") or "").strip())
         except (TypeError, ValueError):
             return False
         if not kind:
@@ -351,8 +351,8 @@ class LayoutMenuMixin:
 
         kind = ""
         try:
-            kind = str(self._settings.value(
-                layout_model.settings_program_layout_key(bot_id, program_id), "") or "").strip()
+            kind = layout_model.normalize_kind(str(self._settings.value(
+                layout_model.settings_program_layout_key(bot_id, program_id), "") or "").strip())
         except (TypeError, ValueError):
             kind = ""
 
