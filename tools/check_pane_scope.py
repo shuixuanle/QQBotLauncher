@@ -219,6 +219,12 @@ def main() -> int:
     check("  换进去之后仍然设置焦点（焦点标记与状态跟着走）",
           "self._set_focus(key, notify=True)" in _focus)
 
+    print("\n[15] 重建窗格时不许冒出幽灵窗口（真机 2026-10-23）")
+    _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    check("  脱离父窗口前先 hide（否则 setParent(None) 会变成独立窗口）",
+          "old_host.hide()" in _tab
+          and _tab.index("old_host.hide()") < _tab.index("old_host.setParent(None)"))
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

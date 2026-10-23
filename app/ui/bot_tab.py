@@ -835,6 +835,10 @@ class BotTab(QWidget):
         if old_host is not None:
             try:
                 self._pane_host_layout.removeWidget(old_host)
+                #  ⚠️ 必须先 hide 再 setParent(None)：脱离父窗口的 QWidget 会变成
+                #  **独立顶层窗口**，而它当时是可见的 → 屏幕上就多出一个空白小窗
+                #  （真机 2026-10-23：单窗格切程序时"启动器会跳出一个窗口"✗）。
+                old_host.hide()
                 old_host.setParent(None)
                 old_host.deleteLater()
             except (RuntimeError, AttributeError):
