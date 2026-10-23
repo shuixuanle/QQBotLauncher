@@ -172,10 +172,11 @@ def main() -> int:
           'self.pane_layout_button = QPushButton("布局", bar)' in _pw
           and "LAYOUT_KIND_LABELS.items()" in _pw
           and "_emit_pane_layout(\"__reset__\")" in _pw)
-    check("  布局是「文字按钮 + 独立小箭头」（对齐顶部启动全部 | ▼）",
-          "self.pane_layout_arrow = QPushButton(" in _pw
-          and "self.pane_layout_button.clicked.connect(self._show_pane_layout_menu)" in _pw
-          and "self.pane_layout_arrow.clicked.connect(self._show_pane_layout_menu)" in _pw)
+    #  真机 2026-10-23 第二轮修正："干脆框住的按【当前 bot】的样式来处理" ——
+    #  回到"单按钮 + 框架自带箭头"（和「当前 Bot」一致），不再拆成两个控件。
+    check("  布局用「当前 Bot」那种单按钮 + 框架箭头",
+          'self.pane_layout_button = QPushButton("布局", bar)' in _pw
+          and "self.pane_layout_button.setMenu(_pane_menu)" in _pw)
     check("  布局按钮紧挨程序名（在标题之后，不在最右边）",
           _pw.index("row.addWidget(self.pane_layout_button)")
           < _pw.index("row.addWidget(self.actions_button)")
