@@ -24,6 +24,20 @@ TAB = ROOT / "app" / "ui" / "bot_tab.py"
 failures = []
 
 
+def combined_ui_source() -> str:
+    """bot_tab.py + pane_widget.py 的源码拼接（拆分自 2026-10-23）。
+
+    窗格相关的类在 pane_widget.py，BotTab 在 bot_tab.py —— 检查器里的断言大多
+    只判断"某段代码在不在"，所以两段拼起来看最省事，也不用逐条改路径。
+    """
+    parts = []
+    for name in ("bot_tab.py", "pane_widget.py"):
+        path = ROOT / "app" / "ui" / name
+        if path.exists():
+            parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def check(label: str, cond: bool, detail: str = "") -> None:
     print(("  [OK]   " if cond else "  [FAIL] ") + label + (("  " + detail) if detail else ""))
     if not cond:
@@ -81,7 +95,7 @@ def main() -> int:
           "_sync_header_visible()" in method_src(src, tree, "ProgramWidget",
                                                  "take_count_label"))
 
-    tab_src = TAB.read_text(encoding="utf-8")
+    tab_src = combined_ui_source()
     tab_tree = ast.parse(tab_src)
     print("\n[3] 窗格标题栏接管行数标签")
     bar = method_src(tab_src, tab_tree, "PaneWidget", "_build_title_bar")
@@ -103,7 +117,7 @@ def main() -> int:
     #  原因不是左栏 —— 是右侧的两个标题行（机器人名 / 程序名都很长）把右侧的
     #  minimumSizeHint 撑大了，主分隔条于是没法把更多宽度给左栏。
     #  QLabel 默认拿"文字宽度"当最小宽度，所以这些标签必须设成 Ignored。
-    tab_src = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    tab_src = combined_ui_source()
     widget_src = (ROOT / "app" / "ui" / "program_widget.py").read_text(encoding="utf-8")
     check("  机器人名手动省略（文字短了就不再抢宽度）",
           "_apply_control_elide" in tab_src
