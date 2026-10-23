@@ -247,6 +247,17 @@ def main() -> int:
           "_overwrite_last_line" in _pw_py
           and 'content.split("\\r")' in _pw_py)
 
+    print("\n[18] 日志字号可调（真机 2026-10-23：自定义日志文本大小）")
+    _pw_py = (ROOT / "app" / "ui" / "program_widget.py").read_text(encoding="utf-8")
+    check("  ProgramWidget 有 set_log_font_size / log_font_size",
+          "def set_log_font_size(" in _pw_py and "def log_font_size(" in _pw_py)
+    check("  字号有上下限（8~24）",
+          "LOG_FONT_MIN = 8" in _pw_py and "LOG_FONT_MAX = 24" in _pw_py)
+    check("  记进 QSettings（log/font_size）",
+          'LOG_FONT_SETTINGS_KEY = "log/font_size"' in _pw_py)
+    check("  Ctrl +/-/0 快捷键",
+          "QShortcut" in _pw_py and "Ctrl++" in _pw_py and "Ctrl+0" in _pw_py)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

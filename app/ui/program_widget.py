@@ -167,6 +167,52 @@ def monospace_font(point_size: int = 9) -> QFont:
 # 主控件
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# 日志字号（真机 2026-10-23："日志区域能否实现自定义日志文本大小"）
+#   · Ctrl + 加号 / Ctrl + 减号 / Ctrl + 0（重置）
+#   · 记进 QSettings：log/font_size，下次启动沿用
+# ---------------------------------------------------------------------------
+
+LOG_FONT_MIN = 8
+LOG_FONT_MAX = 24
+LOG_FONT_DEFAULT = 10
+LOG_FONT_SETTINGS_KEY = "log/font_size"
+
+
+def _log_font_settings():
+    """应用级 QSettings（与主题/布局同一个组织+应用名）。"""
+    try:
+        from PyQt6.QtCore import QSettings
+        from app.ui import theme as theme_tokens
+        return QSettings(theme_tokens.ORG_NAME, theme_tokens.APP_NAME)
+    except (ImportError, AttributeError, TypeError):
+        return None
+
+
+def load_log_font_size() -> int:
+    """读上次的字号（越界/读不到都回到默认）。"""
+    settings = _log_font_settings()
+    if settings is None:
+        return LOG_FONT_DEFAULT
+    try:
+        value = settings.value(LOG_FONT_SETTINGS_KEY, LOG_FONT_DEFAULT)
+        return max(LOG_FONT_MIN, min(LOG_FONT_MAX, int(value)))
+    except (TypeError, ValueError):
+        return LOG_FONT_DEFAULT
+
+
+def save_log_font_size(size: int) -> None:
+    """写字号到 QSettings。"""
+    settings = _log_font_settings()
+    if settings is None:
+        return
+    try:
+        settings.setValue(LOG_FONT_SETTINGS_KEY, int(size))
+        settings.sync()
+    except (TypeError, ValueError):
+        pass
+
+
 class ProgramWidget(QWidget):
     """只读日志视图：标题栏（程序名 / 状态 / 行数）+ 日志文本区 + 工具栏。"""
 
@@ -174,6 +220,42 @@ class ProgramWidget(QWidget):
     openDirectoryRequested = pyqtSignal(str)
     #: 日志被清空时发出
     logCleared = pyqtSignal()
+
+
+    # ------------------------------------------------------------------
+    # 日志字号
+    # ------------------------------------------------------------------
+
+    def log_font_size(self) -> int:
+        """当前日志字号（pt）。"""
+        return int(getattr(self, "_log_font_size", LOG_FONT_DEFAULT))
+
+    def set_log_font_size(self, size: int, save: bool = True) -> int:
+        """设置日志字号（clamp 到 8~24 pt）。只影响日志文本，不动标题/按钮。"""
+        try:
+            size = max(LOG_FONT_MIN, min(LOG_FONT_MAX, int(size)))
+        except (TypeError, ValueError):
+            return self.log_font_size()
+        self._log_font_size = size
+        editor = getattr(self, "editor", None)
+        if editor is not None:
+            try:
+                font = editor.font()
+                font.setPointSize(size)
+                editor.setFont(font)
+                editor.document().setDefaultFont(font)
+            except (RuntimeError, AttributeError):
+                return self.log_font_size()
+        if save:
+            save_log_font_size(size)
+        return size
+
+    def _step_log_font(self, delta: int) -> None:
+        self.set_log_font_size(self.log_font_size() + delta)
+
+    def _reset_log_font(self) -> None:
+        self.set_log_font_size(LOG_FONT_DEFAULT)
+
 
     def __init__(
         self,
@@ -303,6 +385,20 @@ class ProgramWidget(QWidget):
         self._sync_header_visible()
 
         # --- 日志区 ---
+        #  日志字号：沿用上次设置 + Ctrl +/-/0 调整（真机 2026-10-23）
+        self._log_font_size = load_log_font_size()
+        self.set_log_font_size(self._log_font_size, save=False)
+        try:
+            from PyQt6.QtGui import QKeySequence, QShortcut
+            for keys, handler in (
+                (("Ctrl++", "Ctrl+="), lambda: self._step_log_font(1)),
+                (("Ctrl+-", "Ctrl+_"), lambda: self._step_log_font(-1)),
+                (("Ctrl+0",), self._reset_log_font),
+            ):
+                for key in keys:
+                    QShortcut(QKeySequence(key), self, activated=handler)
+        except (RuntimeError, ImportError):
+            pass
         self.editor = QPlainTextEdit(self)
         self.editor.setObjectName("programLog")
         self.editor.setReadOnly(True)
