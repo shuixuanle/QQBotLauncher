@@ -886,6 +886,11 @@ class BotTab(QWidget):
             wrapper.setChildrenCollapsible(False)
             wrapper.setHandleWidth(0)      # 只有一个孩子，留出 handle 就没意义了
             wrapper.setContentsMargins(0, 0, 0, 0)
+            try:
+                from PyQt6.QtWidgets import QFrame
+                wrapper.setFrameShape(QFrame.Shape.NoFrame)
+            except (ImportError, AttributeError):
+                pass
             wrapper.addWidget(widget)
             widget = wrapper
         self._splitter_host = widget
@@ -977,6 +982,15 @@ class BotTab(QWidget):
             splitter = QSplitter(orientation, parent)
             splitter.setObjectName("paneSplitter")
             splitter.setChildrenCollapsible(False)
+            #  真机 2026-10-23："单程序实例的日志区域明显比多程序的更宽并且离上面更近"
+            #  —— 多程序时根节点是 QSplitter（QFrame 子类），它自带的一圈边框/内边距
+            #  把那边的日志区往里缩了一点 ✗。这里统一清零，两种实例的几何就一致了 ✅
+            try:
+                from PyQt6.QtWidgets import QFrame
+                splitter.setFrameShape(QFrame.Shape.NoFrame)
+            except (ImportError, AttributeError):
+                pass
+            splitter.setContentsMargins(0, 0, 0, 0)
             #  真机要求（2026-10-06）："右侧日志区域的分割线可以细一点，
             #  尽量使日志框看得见" —— 6px 太占地方，收到 3px（颜色仍由主题的
             #  "边框/分隔线"角色决定，看得见但不抢空间）。

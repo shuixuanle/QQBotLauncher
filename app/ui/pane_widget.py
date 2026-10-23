@@ -235,6 +235,15 @@ class PaneWidget(QWidget):
             if program_id:
                 view = self._create_view(program_id, self)
                 outer.addWidget(view, 1)
+                #  真机 2026-10-23：单程序的实例看起来"日志区更宽、离上面更近" ✗ ——
+                #  原因不是布局不一致，而是多程序窗格底部多了标签栏（约 25px）。
+                #  这里在单程序窗格底部补一块**同样高**的空白，两边的日志框尺寸就一致了 ✅
+                #  （比"改结构让它也用标签栏"轻得多 ✗；标签栏高度变了这里也跟着变 ✅）
+                spacer = QWidget(self)
+                spacer.setObjectName("paneTabSpacer")
+                spacer.setFixedHeight(self._tab_bar_height())
+                spacer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+                outer.addWidget(spacer)
 
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._apply_pane_style()
@@ -488,6 +497,22 @@ class PaneWidget(QWidget):
         # 按钮显隐会改变标题可用宽度，立刻重算一次省略与最小宽度
         self._apply_title_elide()
         self._apply_min_width()
+
+    def _tab_bar_height(self) -> int:
+        """底部标签栏的高度（给单程序窗格的占位块用，保证两边日志框一样大）。
+
+        真机 2026-10-23：单程序实例与多程序实例的日志区差 ~25px，就是标签栏占的。
+        这里用 QTabBar 的 sizeHint 量出来，主题/字体变了也能跟着变 ✅
+        """
+        try:
+            from PyQt6.QtWidgets import QTabBar
+            bar = QTabBar(self)
+            bar.setDocumentMode(True)
+            height = bar.sizeHint().height()
+            bar.deleteLater()
+            return max(20, int(height))
+        except (RuntimeError, ImportError, AttributeError):
+            return 26
 
     def _build_tabs(self, outer: QVBoxLayout) -> None:
         """多程序：底部标签页承载各自的日志视图。"""

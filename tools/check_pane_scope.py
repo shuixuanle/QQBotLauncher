@@ -269,6 +269,14 @@ def main() -> int:
           "if not isinstance(widget, QSplitter):" in _tab
           and "wrapper.setHandleWidth(0)" in _tab)
 
+    print("\n[20] 单程序窗格底部补标签栏等高占位（真机 2026-10-23）")
+    _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
+    check("  有 _tab_bar_height()（按 QTabBar 量高度）",
+          "def _tab_bar_height(" in _pw and "QTabBar" in _pw)
+    check("  单程序分支加了等高占位",
+          "paneTabSpacer" in _pw
+          and "spacer.setFixedHeight(self._tab_bar_height())" in _pw)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 
