@@ -222,6 +222,9 @@ class BotTab(QWidget):
         self._tree: PaneNode = PaneNode.pane()
         #: 布局模板名（用户显式选择过才有值；None 表示"按默认推导"）
         self._layout_kind: Optional[str] = None
+        #: 单窗格当前显示的程序 id（set_layout 选定 → 重建时照它画；
+        #:   真机 2026-10-23 反馈「有反应但跳转失败」：重建时又按旧焦点算了一遍 ✗）
+        self._single_anchor: str = ""
         #: 节点路径（id(node) -> "h0/v1"）
         self._node_paths: Dict[int, str] = {}
         #: 路径 -> 比例（QSettings 保存/恢复用）
@@ -392,6 +395,9 @@ class BotTab(QWidget):
                 candidate = self._key_to_program.get(key) if key else ""
             if candidate in program_ids:
                 chosen = candidate
+        if kind == layout_model.KIND_SINGLE and chosen:
+            #  记下来：下面的 _rebuild_panes 用它，别再去猜当前焦点
+            self._single_anchor = chosen
         tree = layout_model.build_tree(kind, program_ids, chosen)
         return self._apply_tree(tree, kind=kind, notify=notify)
 
@@ -802,8 +808,11 @@ class BotTab(QWidget):
             #  真机 2026-10-23："每个程序都会记忆上一次使用时的布局"。
             anchor = self._primary_program_id()
             if self._layout_kind == layout_model.KIND_SINGLE:
-                key = self.focused_program()
-                focus_id = self._key_to_program.get(key) if key else ""
+                #  优先用 set_layout 选定的那个（真机 2026-10-23「有反应但跳转失败」）
+                focus_id = getattr(self, "_single_anchor", "")
+                if focus_id not in program_ids:
+                    key = self.focused_program()
+                    focus_id = self._key_to_program.get(key) if key else ""
                 if focus_id in program_ids:
                     anchor = focus_id
             tree = layout_model.build_tree(self._layout_kind, program_ids, anchor)
