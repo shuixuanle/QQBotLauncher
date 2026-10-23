@@ -96,8 +96,12 @@ def main() -> int:
     saved_fn = saved_fn[:saved_fn.find("\n    def ", 1)]
     check("小于 MIN 的按 MIN 处理", "MIN_NAV_WIDTH" in saved_fn)
     check("大于 MAX 的按 MAX 处理", "MAX_NAV_WIDTH" in saved_fn)
+    #  2026-10-23：导航常量搬到了 app/ui/nav_support.py（拆分第 4a 步）
+    _nav_support = ROOT / "app" / "ui" / "nav_support.py"
+    _nav_text = _nav_support.read_text(encoding="utf-8") if _nav_support.exists() else ""
     check("MIN < MAX（上下限没写反）",
-          "MIN_NAV_WIDTH = 180" in src and "MAX_NAV_WIDTH = 640" in src)
+          ("MIN_NAV_WIDTH = 180" in _nav_text and "MAX_NAV_WIDTH = 640" in _nav_text)
+          or ("MIN_NAV_WIDTH = 180" in src and "MAX_NAV_WIDTH = 640" in src))
 
     print("\n[6] 窗口尺寸：拖小窗口不许裁内容（真机 2026-10-06）")
     check("  主窗口有 resizeEvent（把最小宽度对齐到内容需要）",
