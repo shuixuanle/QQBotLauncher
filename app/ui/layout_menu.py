@@ -250,6 +250,12 @@ class LayoutMenuMixin:
         tab = self.tab_for(bot_id)
         if tab is None:
             return False
+        #  只有"正显示着的"那个实例才需要按程序重排；后台窗口重排只会白闪一下 ✗
+        try:
+            if not tab.isVisible():
+                return False
+        except (RuntimeError, AttributeError):
+            pass
         try:
             program_id = tab._key_to_program.get(program_key, "")
         except (RuntimeError, AttributeError):

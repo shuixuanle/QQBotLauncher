@@ -279,6 +279,15 @@ def main() -> int:
           and "if node.programs:" in _pw
           and "paneTabSpacer" not in _pw)
 
+    print("\n[21] 切实例不闪（真机 2026-10-23）")
+    _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
+    check("  重建期间先关重绘、建完再开",
+          "self.setUpdatesEnabled(False)" in _tab
+          and "self.setUpdatesEnabled(True)" in _tab)
+    check("  后台窗口不触发按程序重排",
+          "if not tab.isVisible():" in _menu)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

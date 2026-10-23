@@ -875,6 +875,11 @@ class BotTab(QWidget):
                 pass
 
         # 4) 递归建新区域
+        #  真机 2026-10-23："切换实例会闪一下" —— 重建时界面是一块块画的 ✗。
+        #  这里先把重绘关掉，建完再开 ✅（同时把尺寸恢复也圈在里面）。
+        updates_were_enabled = self.updatesEnabled()
+        if updates_were_enabled:
+            self.setUpdatesEnabled(False)
         widget = self._create_node_widget(tree, self)
         #  统一"单程序 vs 多程序"的外观（真机 2026-10-23：单程序实例下日志区域的
         #  宽度、以及和上面那一栏的垂直距离都有细微差别）：
@@ -899,6 +904,10 @@ class BotTab(QWidget):
 
         # 4.5) 把快照灌回新窗格（这时 _views 已指向新控件）
         self._restore_log_texts(snapshot)
+
+        if updates_were_enabled:
+            self.setUpdatesEnabled(True)
+            self.update()
 
         # 5) 补写缓冲日志
         for key, lines in list(self._pending_logs.items()):
