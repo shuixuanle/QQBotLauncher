@@ -163,6 +163,21 @@ def main() -> int:
           "if self._layout_kind == layout_model.KIND_SINGLE:" in _tab
           and "anchor = focus_id" in _tab)
 
+    print("\n[11] 窗格级布局：标题栏里的布局下拉，按程序记忆（真机 2026-10-23）")
+    _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
+    _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    check("  窗格标题栏有 pane_layout_button（两个模式：单程序 / 全部标签）",
+          "self.pane_layout_button = QPushButton(" in _pw
+          and "_emit_pane_mode(\"single\")" in _pw
+          and "_emit_pane_mode(\"tabs\")" in _pw)
+    check("  窗格发出 paneModeRequested(program_key, mode)",
+          "paneModeRequested = pyqtSignal(str, str)" in _pw)
+    check("  BotTab 接住并按程序记忆（_pane_modes + set_pane_mode）",
+          "self._pane_modes: Dict[str, str] = {}" in _tab
+          and "def set_pane_mode(" in _tab)
+    check("  重建时按模式修剪窗格（在 reconcile 之后）",
+          "self._apply_pane_modes(tree)" in _tab)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

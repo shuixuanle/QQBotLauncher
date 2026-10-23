@@ -193,6 +193,10 @@ class PaneWidget(QWidget):
     #: 请求打开某个目录（转发）
     openDirectoryRequested = pyqtSignal(str)
 
+    #: 窗格级布局请求：(program_key, mode)，mode = "single" / "tabs"
+    #:   真机 2026-10-23："布局放在窗格标题栏那一块，与程序名绑定，各程序独立"
+    paneModeRequested = pyqtSignal(str, str)
+
     def __init__(
         self,
         node: PaneNode,
@@ -290,6 +294,21 @@ class PaneWidget(QWidget):
         self.clear_button.setToolTip("清空该窗格里的日志显示")
         self.clear_button.clicked.connect(self.clear_log)
 
+        # ---- 窗格级布局（真机 2026-10-23）----
+        #  每个程序各自记住显示方式；入口就在这个窗格标题栏里，与左边的程序名绑定。
+        #  只影响**这一个窗格**，其它窗格不动。
+        self.pane_layout_button = QPushButton("布局 \u25be", bar)
+        self.pane_layout_button.setToolTip("这个窗格怎么显示（只影响当前窗格 / 当前程序）")
+        _pane_menu = QMenu(self.pane_layout_button)
+        _act_single = QAction("只看该程序（这个窗格只显示它）", _pane_menu)
+        _act_single.triggered.connect(lambda: self._emit_pane_mode("single"))
+        _pane_menu.addAction(_act_single)
+        _act_tabs = QAction("该窗格显示全部程序（底部标签）", _pane_menu)
+        _act_tabs.triggered.connect(lambda: self._emit_pane_mode("tabs"))
+        _pane_menu.addAction(_act_tabs)
+        self.pane_layout_button.setMenu(_pane_menu)
+        self.pane_layout_button.setMaximumHeight(22)
+
         # ---- 缩略模式（真机 2026-10-05 用户设计）----
         # 现象：左右分屏时，**两个**窗格的标题行都要"显示全"，于是和左侧栏抢宽度：
         # 主分隔条给不了左栏 → 布局互相顶 → Qt 在重排里递归 → 硬崩（没有 traceback）。
@@ -339,6 +358,7 @@ class PaneWidget(QWidget):
             # 允许被压窄：按钮不许把窗格的最小宽度顶起来（那是"抢宽度"的根源）
             button.setMinimumWidth(0)
             row.addWidget(button)
+        row.addWidget(self.pane_layout_button)
         row.addWidget(self.actions_button)
         # 标题：宽度随布局、放不下就裁掉（鼠标移上去有完整 tooltip）
         self.title_label.setMinimumWidth(0)
@@ -352,6 +372,15 @@ class PaneWidget(QWidget):
         self._min_width_applied = -1
         self._apply_min_width()          # 至少能显示 "…" + 状态 + 「操作 ▾」
         return bar
+
+    def _emit_pane_mode(self, mode: str) -> None:
+        """窗格级布局按钮：把 (当前程序 key, 模式) 发给 BotTab。"""
+        try:
+            key = self.current_key()
+        except (RuntimeError, AttributeError):
+            return
+        if key:
+            self.paneModeRequested.emit(key, mode)
 
     #: 缩略模式阈值（"标题只能显示 3 个汉字 + 一个省略号"时的窗格宽度）。
     #: 真机要求（2026-10-05）：**四个操作按钮的优先级更高** —— 先压标题，
