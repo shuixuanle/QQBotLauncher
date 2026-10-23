@@ -373,9 +373,20 @@ class BotTab(QWidget):
         return layout_model.describe_tree(self._tree, labels)
 
     def set_layout(self, kind: str, notify: bool = True) -> bool:
-        """按模板名切换布局（返回是否有变化）。"""
+        """按模板名切换布局（返回是否有变化）。
+
+        `KIND_SINGLE`（「只看该程序」）特殊：用**当前焦点那个程序**，而不是主程序 ——
+        真机 2026-10-23 的建议："改为【只看该程序】即只看左侧高光对应的程序，
+        同时底下的那排标签去掉"。焦点拿不到时退回主程序。
+        """
         program_ids = [program.id for program in self._programs_in_order()]
-        tree = layout_model.build_tree(kind, program_ids, self._primary_program_id())
+        chosen = self._primary_program_id()
+        if kind == layout_model.KIND_SINGLE:
+            key = self.focused_program()
+            focused_id = self._key_to_program.get(key) if key else None
+            if focused_id in program_ids:
+                chosen = focused_id
+        tree = layout_model.build_tree(kind, program_ids, chosen)
         return self._apply_tree(tree, kind=kind, notify=notify)
 
     def apply_layout_tree(self, node: Optional[PaneNode], notify: bool = True) -> bool:
@@ -768,9 +779,17 @@ class BotTab(QWidget):
         program_ids = [program.id for program in self._programs_in_order()]
 
         # 2) 布局与配置对账：用户选过布局 -> 保留；没选过 -> 默认布局
-        if self._layout_kind is not None:
+        if self._layout_kind == layout_model.KIND_CUSTOM:
+            #  只有"自定义（拖出来的）布局"需要按配置对账（增删程序后补/删）。
+            #  模板布局必须**按模板重建** —— 真机 2026-10-23："选了「只看该程序」，
+            #  底部标签还在"：原因是这里对单程序树也做了 reconcile，把其它程序
+            #  又补回同一个窗格里，于是标签重新出现。
             tree, _report = layout_model.reconcile(
                 self._tree, program_ids, self._primary_program_id()
+            )
+        elif self._layout_kind is not None:
+            tree = layout_model.build_tree(
+                self._layout_kind, program_ids, self._primary_program_id()
             )
         else:
             tree = layout_model.build_default_tree(program_ids, self._primary_program_id())

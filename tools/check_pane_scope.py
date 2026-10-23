@@ -144,7 +144,7 @@ def main() -> int:
               all(k == v for k, v in pairs), str(pairs))
         single = _L.build_tree(_L.KIND_SINGLE, ids, "p1").panes()
         tabs = _L.build_tree(_L.KIND_TABS, ids, "p1").panes()
-        check("  「只看主程序」只有 1 个程序、「单窗格+全部标签」有 3 个",
+        check("  「只看该程序」只有 1 个程序、「单窗格+全部标签」有 3 个",
               len(single) == 1 and len(single[0].programs) == 1
               and len(tabs) == 1 and len(tabs[0].programs) == 3)
     except Exception as exc:      # noqa: BLE001
