@@ -273,11 +273,9 @@ def main() -> int:
     _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
     check("  有 _tab_bar_height()（按 QTabBar 量高度）",
           "def _tab_bar_height(" in _pw and "QTabBar" in _pw)
-    #  最终做法：单程序也走 QTabWidget（控件树一致才不会有残余差异）
-    check("  不管几个程序都走 QTabWidget（控件树一致）",
-          _pw.count("self._build_tabs(outer)") == 1
-          and "if node.programs:" in _pw
-          and "paneTabSpacer" not in _pw)
+    check("  单程序分支加了等高占位",
+          "paneTabSpacer" in _pw
+          and "spacer.setFixedHeight(self._tab_bar_height())" in _pw)
 
     print("\n[21] 切实例不闪（真机 2026-10-23）")
     _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")

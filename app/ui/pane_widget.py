@@ -228,12 +228,22 @@ class PaneWidget(QWidget):
         outer.setSpacing(2)
         outer.addWidget(self._build_title_bar())
 
-        #  真机 2026-10-23（最终）：不管几个程序，**一律**用 QTabWidget 承载日志视图 ——
-        #  单程序时就是一个标签。这样"单程序实例"和"多程序实例"的控件树完全一样 ✅，
-        #  日志区的宽/高/间距自然就一致了 ✗（之前单程序直接放 view，比多程序那边宽 2px、
-        #  高 25px —— 补占位只能治高度，治不了宽度和边框 ✗）。
-        if node.programs:
+        if len(node.programs) > 1:
             self._build_tabs(outer)
+        else:
+            program_id = node.current or (node.programs[0] if node.programs else "")
+            if program_id:
+                view = self._create_view(program_id, self)
+                outer.addWidget(view, 1)
+                #  真机 2026-10-23：单程序的实例看起来"日志区更宽、离上面更近" ✗ ——
+                #  原因不是布局不一致，而是多程序窗格底部多了标签栏（约 25px）。
+                #  这里在单程序窗格底部补一块**同样高**的空白，两边的日志框尺寸就一致了 ✅
+                #  （比"改结构让它也用标签栏"轻得多 ✗；标签栏高度变了这里也跟着变 ✅）
+                spacer = QWidget(self)
+                spacer.setObjectName("paneTabSpacer")
+                spacer.setFixedHeight(self._tab_bar_height())
+                spacer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+                outer.addWidget(spacer)
 
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._apply_pane_style()
