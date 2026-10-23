@@ -1308,3 +1308,14 @@ class NavPanelMixin:
         if tree is not None:
             tree.blockSignals(False)
         self._update_nav_hint()
+
+    def _change_log_font_for(self, bot_id: str, delta: int) -> None:
+        """左栏右键 → 分屏布局 → 日志字号加大/减小。"""
+        tab = self.tab_for(bot_id) if bot_id else None
+        if tab is None:
+            return
+        try:
+            size = tab.set_log_font_size(int(tab.log_font_size()) + int(delta))
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+        self.statusBar().showMessage("日志字号：{} pt".format(size), 3000)
