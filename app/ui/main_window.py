@@ -870,6 +870,12 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
             self._settings.setValue(layout_model.settings_focus_key(bot_id), key)
         except (TypeError, ValueError):
             pass
+        #  5.5（R2，真机 2026-10-23 选的效果）：切到哪个程序，右侧就按**它自己的**
+        #  布局偏好重排。方法在 LayoutMenuMixin 里（_apply_program_layout）。
+        try:
+            self._apply_program_layout(bot_id, key)
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            pass
         # 确认 1：▸ 全局唯一，只标记"当前窗口正在显示的程序"；
         # 非当前窗口发来的焦点变化只记偏好，不动标记。
         if bot_id == (self._current_bot_id() or ""):

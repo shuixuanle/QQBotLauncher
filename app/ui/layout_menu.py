@@ -184,6 +184,59 @@ class LayoutMenuMixin:
         self._rebuild_layout_menu()
         self._schedule_nav_refresh(bot_id)
 
+    #: 防重入：切焦点 → 重排 → layoutChanged → 保存 … 不能再触发一次切焦点
+    _applying_program_layout = False
+
+    def _apply_program_layout(self, bot_id: str, program_key: str) -> bool:
+        """5.5（R2）：把某个程序的布局偏好套到界面上。
+
+        真机 2026-10-23 选择的效果："切到哪个程序，右侧就换成它的排版"。
+        规则：
+          · 该程序没存过 kind → 什么都不做（沿用当前排版，避免无谓重排）；
+          · 和当前布局一样 → 也不做（避免抖动）；
+          · 不一样 → 套用（notify=False，防止触发保存/焦点回调形成循环）。
+        """
+        if self._applying_program_layout or not bot_id or not program_key:
+            return False
+        tab = self.tab_for(bot_id)
+        if tab is None:
+            return False
+        try:
+            program_id = tab._key_to_program.get(program_key, "")
+        except (RuntimeError, AttributeError):
+            program_id = ""
+        if not program_id:
+            return False
+        kind = ""
+        try:
+            kind = str(self._settings.value(
+                layout_model.settings_program_layout_key(bot_id, program_id),
+                "") or "").strip()
+        except (TypeError, ValueError):
+            return False
+        if not kind:
+            return False
+        try:
+            current = tab.layout_kind()
+        except (RuntimeError, AttributeError):
+            current = ""
+        if kind == current:
+            return False
+        self._applying_program_layout = True
+        try:
+            if kind == layout_model.KIND_CUSTOM:
+                tree = layout_model.tree_from_json(self._settings.value(
+                    layout_model.settings_program_tree_key(bot_id, program_id), ""))
+                if tree is not None:
+                    tab.apply_layout_tree(tree, notify=False)
+            else:
+                tab.set_layout(kind, notify=False, program_id=program_id)
+            return True
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return False
+        finally:
+            self._applying_program_layout = False
+
     def _single_layout_program(self, bot_id: str) -> str:
         """「只看该程序」要看哪個程序：优先**左栏高亮**的那一个，否则返回空。
 

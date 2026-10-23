@@ -358,6 +358,15 @@ def lazy_attr_problems(source: str, path: str) -> list:
     for cls in [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]:
         methods = [node for node in cls.body if isinstance(node, ast.FunctionDef)]
         assign_sites = {}
+        #  ⚠️ 类级属性（class A: _flag = False）也算"已经创建"——
+        #  否则在方法里 `self._flag = True` 会被误判成"先用后建"（2026-10-23 踩到）。
+        for node in cls.body:
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        assign_sites.setdefault(target.id, set()).add("<class>")
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                assign_sites.setdefault(node.target.id, set()).add("<class>")
         for method in methods:
             for node in ast.walk(method):
                 if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)

@@ -197,6 +197,18 @@ def main() -> int:
           "def _migrate_layout_to_programs(" in _menu
           and "layout_model.legacy_layout_keys(bot_id)" in _menu)
 
+    print("\n[13] 5.5 S5：切焦点即按该程序的布局重排（R2）")
+    _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
+    _mw = (ROOT / "app" / "ui" / "main_window.py").read_text(encoding="utf-8")
+    check("  有 _apply_program_layout（按程序的布局套用）",
+          "def _apply_program_layout(" in _menu)
+    check("  防重入（切焦点 → 重排 → 保存 不会成环）",
+          "_applying_program_layout" in _menu)
+    check("  焦点变化时调用它",
+          "self._apply_program_layout(bot_id, key)" in _mw)
+    check("  套用时 notify=False（不触发保存/焦点回调）",
+          "tab.set_layout(kind, notify=False, program_id=program_id)" in _menu)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 
