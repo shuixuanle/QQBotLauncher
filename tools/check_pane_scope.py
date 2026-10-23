@@ -166,10 +166,22 @@ def main() -> int:
     print("\n[11] 窗格级布局：标题栏里的布局下拉，按程序记忆（真机 2026-10-23）")
     _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
     _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
-    check("  窗格标题栏有 pane_layout_button（两个模式：单程序 / 全部标签）",
+    #  2026-10-23 第二轮：布局菜单整段搬进窗格标题栏（完整模板列表 + 恢复默认），
+    #  位置紧挨程序名；窗格级模式（single/tabs）仍保留给 set_pane_mode 用。
+    check("  窗格标题栏有 pane_layout_button（完整模板菜单 + 恢复默认）",
           "self.pane_layout_button = QPushButton(" in _pw
-          and "_emit_pane_mode(\"single\")" in _pw
-          and "_emit_pane_mode(\"tabs\")" in _pw)
+          and "LAYOUT_KIND_LABELS.items()" in _pw
+          and "_emit_pane_layout(\"__reset__\")" in _pw)
+    check("  布局按钮紧挨程序名（在标题之后，不在最右边）",
+          _pw.index("row.addWidget(self.pane_layout_button)")
+          < _pw.index("row.addWidget(self.actions_button)")
+          if "row.addWidget(self.pane_layout_button)" in _pw
+          and "row.addWidget(self.actions_button)" in _pw else False)
+    check("  BotTab 把窗格的布局请求转发给主窗口",
+          "paneLayoutRequested = pyqtSignal(str)" in _tab
+          and "pane.paneLayoutRequested.connect(self.paneLayoutRequested)" in _tab)
+    check("  顶部控制条不再放布局按钮（入口已搬走）",
+          "self.layout_button = None" in _tab)
     check("  窗格发出 paneModeRequested(program_key, mode)",
           "paneModeRequested = pyqtSignal(str, str)" in _pw)
     check("  BotTab 接住并按程序记忆（_pane_modes + set_pane_mode）",

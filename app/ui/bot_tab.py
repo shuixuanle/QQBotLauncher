@@ -179,6 +179,8 @@ class BotTab(QWidget):
     openDirectoryRequested = pyqtSignal(str)
     #: 布局发生变化（参数为模板名或 "custom"）
     layoutChanged = pyqtSignal(str)
+    #: 窗格标题栏的「布局」请求（kind；"__reset__" = 恢复默认）—— 交给主窗口执行
+    paneLayoutRequested = pyqtSignal(str)
     #: 焦点程序变化（参数为 manager key）
     focusChanged = pyqtSignal(str)
 
@@ -620,9 +622,8 @@ class BotTab(QWidget):
         self.edit_button.setToolTip("打开该机器人的配置对话框")
         self.edit_button.clicked.connect(lambda: self.editRequested.emit(self.bot.id))
 
-        self.layout_button = QPushButton("布局 ▾", bar)
-        self.layout_button.setToolTip("切换右侧分屏方式（左栏右键里也有）")
-        self.layout_button.clicked.connect(self._on_layout_button)
+        #  真机 2026-10-23：布局入口搬到窗格标题栏（紧挨程序名），这里不再放按钮 ✅
+        self.layout_button = None
 
         self.layout_label = QLabel("", bar)
         self.layout_label.setStyleSheet("color: {};".format(muted_text_color(self)))
@@ -636,7 +637,8 @@ class BotTab(QWidget):
         row.addWidget(self.stop_button)
         row.addWidget(self.restart_button)
         row.addWidget(self.edit_button)
-        row.addWidget(self.layout_button)
+        if self.layout_button is not None:
+            row.addWidget(self.layout_button)
         row.addWidget(self.layout_label)
         row.addWidget(self.status_label)
         #  真机要求（2026-10-06）："改变宽度时……我希望都是吸住左侧" ——
@@ -671,7 +673,7 @@ class BotTab(QWidget):
         try:
             others = 0
             for widget in (self.start_button, self.stop_button, self.restart_button,
-                           self.edit_button, self.layout_button,
+                           self.edit_button,
                            self.layout_label, self.status_label):
                 others += max(0, widget.sizeHint().width()) + 6
             available = bar.width() - others - 16
@@ -696,7 +698,7 @@ class BotTab(QWidget):
                 return
             others = 0
             for widget in (self.start_button, self.stop_button, self.restart_button,
-                           self.edit_button, self.layout_button, self.status_label):
+                           self.edit_button, self.status_label):
                 others += max(0, widget.sizeHint().width()) + 6
             metrics = layout_label.fontMetrics()
             room = bar.width() - others - title.width() - 24
@@ -728,7 +730,7 @@ class BotTab(QWidget):
                         + metrics.horizontalAdvance("…"))
             needed = name_min + 8
             for widget in (self.start_button, self.stop_button, self.restart_button,
-                           self.edit_button, self.layout_button,
+                           self.edit_button,
                            self.layout_label, self.status_label):
                 needed += max(0, widget.sizeHint().width()) + 6
             #  ⚠️ 封顶不能太小：真机 2026-10-06 反馈"右边的内容会被缩小的窗口隐藏"
@@ -946,6 +948,7 @@ class BotTab(QWidget):
         pane.path = self._node_paths.get(id(node), "")
         pane.programAction.connect(self._on_program_action)
         pane.paneModeRequested.connect(self._on_pane_mode)
+        pane.paneLayoutRequested.connect(self.paneLayoutRequested)
         pane.activated.connect(lambda key: self._set_focus(key))
         pane.openDirectoryRequested.connect(
             lambda path: self.openDirectoryRequested.emit(path)
@@ -1335,7 +1338,8 @@ class BotTab(QWidget):
             self.start_button.setEnabled(has_program and not running)
             self.stop_button.setEnabled(has_program and running)
             self.restart_button.setEnabled(has_program)
-            self.layout_button.setEnabled(len(self._order) > 1)
+            if self.layout_button is not None:
+                self.layout_button.setEnabled(len(self._order) > 1)
 
     # ------------------------------------------------------------------
     # 控制条动作

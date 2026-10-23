@@ -37,7 +37,8 @@ from PyQt6.QtWidgets import (
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from app import layout as layout_model  # noqa: E402
+from app import layout as layout_model
+from app.layout import LAYOUT_KIND_LABELS  # noqa: E402
 from app.config import (  # noqa: E402
     ROLE_PRIMARY,
     ROLE_SECONDARY,
@@ -193,7 +194,10 @@ class PaneWidget(QWidget):
     #: 请求打开某个目录（转发）
     openDirectoryRequested = pyqtSignal(str)
 
-    #: 窗格级布局请求：(program_key, mode)，mode = "single" / "tabs"
+    #: 窗格级布局请求：(kind) —— 与顶部那一栏的"布局"同一套模板；"__reset__" = 恢复默认
+    paneLayoutRequested = pyqtSignal(str)
+
+    #: 窗格级显示模式请求：(program_key, mode)，mode = "single" / "tabs"
     #:   真机 2026-10-23："布局放在窗格标题栏那一块，与程序名绑定，各程序独立"
     paneModeRequested = pyqtSignal(str, str)
 
@@ -295,17 +299,20 @@ class PaneWidget(QWidget):
         self.clear_button.clicked.connect(self.clear_log)
 
         # ---- 窗格级布局（真机 2026-10-23）----
-        #  每个程序各自记住显示方式；入口就在这个窗格标题栏里，与左边的程序名绑定。
-        #  只影响**这一个窗格**，其它窗格不动。
+        #  "把上面那一栏的布局完整搬到这一栏，与程序名绑定" —— 所以这里的菜单就是
+        #  原来 BotTab 控制条那个「布局 ▾」的**完整模板列表**，只是入口长在窗格里、
+        #  紧挨着程序名（左侧）。点了仍然改整个实例区（等同于原来的顶部入口）。
         self.pane_layout_button = QPushButton("布局 \u25be", bar)
-        self.pane_layout_button.setToolTip("这个窗格怎么显示（只影响当前窗格 / 当前程序）")
+        self.pane_layout_button.setToolTip("分屏布局（与顶部那一栏的功能相同，入口在这里）")
         _pane_menu = QMenu(self.pane_layout_button)
-        _act_single = QAction("只看该程序（这个窗格只显示它）", _pane_menu)
-        _act_single.triggered.connect(lambda: self._emit_pane_mode("single"))
-        _pane_menu.addAction(_act_single)
-        _act_tabs = QAction("该窗格显示全部程序（底部标签）", _pane_menu)
-        _act_tabs.triggered.connect(lambda: self._emit_pane_mode("tabs"))
-        _pane_menu.addAction(_act_tabs)
+        for _kind, _label in LAYOUT_KIND_LABELS.items():
+            _act = QAction(_label, _pane_menu)
+            _act.triggered.connect(lambda _checked=False, k=_kind: self._emit_pane_layout(k))
+            _pane_menu.addAction(_act)
+        _pane_menu.addSeparator()
+        _act_reset = QAction("恢复默认布局", _pane_menu)
+        _act_reset.triggered.connect(lambda: self._emit_pane_layout("__reset__"))
+        _pane_menu.addAction(_act_reset)
         self.pane_layout_button.setMenu(_pane_menu)
         self.pane_layout_button.setMaximumHeight(22)
 
@@ -344,6 +351,7 @@ class PaneWidget(QWidget):
         self.actions_button.setVisible(False)      # 默认宽度够，先不显示
 
         row.addWidget(self.title_label, 1)     # 1 = 标题吃掉剩余空间（见下面的说明）
+        row.addWidget(self.pane_layout_button)  # 布局紧挨程序名（真机 2026-10-23）
         row.addWidget(self.status_label)
         row.addWidget(self.pid_label)
         row.addWidget(self.count_label)
@@ -358,7 +366,6 @@ class PaneWidget(QWidget):
             # 允许被压窄：按钮不许把窗格的最小宽度顶起来（那是"抢宽度"的根源）
             button.setMinimumWidth(0)
             row.addWidget(button)
-        row.addWidget(self.pane_layout_button)
         row.addWidget(self.actions_button)
         # 标题：宽度随布局、放不下就裁掉（鼠标移上去有完整 tooltip）
         self.title_label.setMinimumWidth(0)
@@ -372,6 +379,11 @@ class PaneWidget(QWidget):
         self._min_width_applied = -1
         self._apply_min_width()          # 至少能显示 "…" + 状态 + 「操作 ▾」
         return bar
+
+    def _emit_pane_layout(self, kind: str) -> None:
+        """窗格标题栏的「布局 ▾」：把模板名发出去（由 BotTab 转给主窗口执行）。"""
+        if kind:
+            self.paneLayoutRequested.emit(kind)
 
     def _emit_pane_mode(self, mode: str) -> None:
         """窗格级布局按钮：把 (当前程序 key, 模式) 发给 BotTab。"""
