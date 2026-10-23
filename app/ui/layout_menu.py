@@ -176,7 +176,9 @@ class LayoutMenuMixin:
     def _after_layout_changed(self, bot_id: str, kind: str) -> None:
         """布局切换后：记录模板名 + 刷新菜单/提示。"""
         if kind and kind != layout_model.KIND_CUSTOM:
-            self._remember_layout_kind(bot_id, kind)
+            #  5.5：记在**当前焦点程序**名下
+            self._remember_layout_kind(bot_id, kind,
+                                       self._program_id_of_focus(self.tab_for(bot_id)))
         else:
             self._remember_layout_tree(bot_id, self.tab_for(bot_id))
         self._rebuild_layout_menu()
@@ -204,15 +206,27 @@ class LayoutMenuMixin:
             return ""
         return program_id if program_id else ""
 
-    def _remember_layout_kind(self, bot_id: str, kind: str) -> None:
-        """把布局模板名写进 QSettings（本机界面偏好）。"""
+    def _remember_layout_kind(self, bot_id: str, kind: str,
+                              program_id: str = "") -> None:
+        """把布局模板名写进 QSettings。
+
+        5.5（R2）：布局按**程序**存 —— 传了 program_id 就写 pane/<bot>/<prog>/kind；
+        没传则退回旧的 bot 级键（迁移/兼容用）。
+        """
         if not bot_id:
             return
         try:
-            self._settings.setValue(layout_model.settings_layout_key(bot_id), str(kind))
-            # 模板布局不再需要自定义树
-            if kind != layout_model.KIND_CUSTOM:
-                self._settings.remove(layout_model.settings_tree_key(bot_id))
+            if program_id:
+                self._settings.setValue(
+                    layout_model.settings_program_layout_key(bot_id, program_id),
+                    str(kind))
+                if kind != layout_model.KIND_CUSTOM:
+                    self._settings.remove(
+                        layout_model.settings_program_tree_key(bot_id, program_id))
+            else:
+                self._settings.setValue(layout_model.settings_layout_key(bot_id), str(kind))
+                if kind != layout_model.KIND_CUSTOM:
+                    self._settings.remove(layout_model.settings_tree_key(bot_id))
             self._settings.sync()
         except (TypeError, ValueError):
             pass

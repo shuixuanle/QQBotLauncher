@@ -174,8 +174,11 @@ def main() -> int:
     check("  「只看该程序」跟随左栏高亮的程序（功能按程序）",
           "_nav_selected_program_key()" in _menu
           and "def _single_layout_program(" in _menu)
-    check("  BotTab 保留 paneLayoutRequested 转发（窗格菜单将来还能用）",
-          "paneLayoutRequested = pyqtSignal(str)" in _tab)
+    #  5.5（2026-10-23）：原来那套 _pane_modes / paneModeRequested 已删除
+    #  （用户同意），布局统一由"按程序"的 QSettings 表达 ✅
+    check("  旧的 _pane_modes / paneModeRequested 已清除",
+          "_pane_modes" not in _tab and "_pane_modes" not in _pw
+          and "paneModeRequested" not in _tab)
 
     print("\n[12] 5.5 S2：布局按程序存/还原 + 旧数据迁移")
     _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")

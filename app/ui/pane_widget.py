@@ -199,7 +199,6 @@ class PaneWidget(QWidget):
 
     #: 窗格级显示模式请求：(program_key, mode)，mode = "single" / "tabs"
     #:   真机 2026-10-23："布局放在窗格标题栏那一块，与程序名绑定，各程序独立"
-    paneModeRequested = pyqtSignal(str, str)
 
     def __init__(
         self,
@@ -370,15 +369,6 @@ class PaneWidget(QWidget):
         """窗格标题栏的「布局 ▾」：把模板名发出去（由 BotTab 转给主窗口执行）。"""
         if kind:
             self.paneLayoutRequested.emit(kind)
-
-    def _emit_pane_mode(self, mode: str) -> None:
-        """窗格级布局按钮：把 (当前程序 key, 模式) 发给 BotTab。"""
-        try:
-            key = self.current_key()
-        except (RuntimeError, AttributeError):
-            return
-        if key:
-            self.paneModeRequested.emit(key, mode)
 
     #: 缩略模式阈值（"标题只能显示 3 个汉字 + 一个省略号"时的窗格宽度）。
     #: 真机要求（2026-10-05）：**四个操作按钮的优先级更高** —— 先压标题，

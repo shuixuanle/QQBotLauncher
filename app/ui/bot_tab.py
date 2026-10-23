@@ -222,9 +222,6 @@ class BotTab(QWidget):
         self._tree: PaneNode = PaneNode.pane()
         #: 布局模板名（用户显式选择过才有值；None 表示"按默认推导"）
         self._layout_kind: Optional[str] = None
-        #: 窗格级显示模式：manager key -> "single" / "tabs"
-        #:   真机 2026-10-23：每个程序各自记住自己的显示方式（只影响它所在窗格）
-        self._pane_modes: Dict[str, str] = {}
         #: 节点路径（id(node) -> "h0/v1"）
         self._node_paths: Dict[int, str] = {}
         #: 路径 -> 比例（QSettings 保存/恢复用）
@@ -813,8 +810,6 @@ class BotTab(QWidget):
         else:
             tree = layout_model.build_default_tree(program_ids, self._primary_program_id())
         self._tree = tree
-        #  窗格级显示模式（只看该程序 / 全部标签）在这里统一生效
-        self._apply_pane_modes(tree)
         self._node_paths = node_paths(tree)
 
         # 3) 清掉旧区域 —— 但**先把每个程序的日志文本取出来**。
@@ -951,7 +946,6 @@ class BotTab(QWidget):
         )
         pane.path = self._node_paths.get(id(node), "")
         pane.programAction.connect(self._on_program_action)
-        pane.paneModeRequested.connect(self._on_pane_mode)
         pane.paneLayoutRequested.connect(self.paneLayoutRequested)
         pane.activated.connect(lambda key: self._set_focus(key))
         pane.openDirectoryRequested.connect(
@@ -961,53 +955,6 @@ class BotTab(QWidget):
             self._views[key] = view
             view.contextMenuRequested.connect(self._on_view_context_menu)
         return pane
-
-    def _on_pane_mode(self, program_key: str, mode: str) -> None:
-        """窗格标题栏的「布局 ▾」：只改这个程序所在窗格的显示方式。"""
-        self.set_pane_mode(program_key, mode)
-
-    def set_pane_mode(self, program_key: str, mode: str) -> bool:
-        """设置某个程序的窗格显示模式：single（只显示它）/ tabs（全部标签）。
-
-        真机 2026-10-23 需求：
-          · 只影响**这个程序所在的那个窗格**，其它窗格不动；
-          · 每个程序各自记住自己的模式（_pane_modes，按 manager key 存）。
-        实现：把模式记下来 -> 按当前布局树重建 -> 重建时对窗格做"修剪"（见 _apply_pane_modes）。
-        """
-        mode = (mode or "").strip().lower()
-        if mode not in ("single", "tabs"):
-            return False
-        if not program_key:
-            return False
-        if self._pane_modes.get(program_key) == mode:
-            return False
-        self._pane_modes[program_key] = mode
-        #  重建整块实例区（其它窗格内容不会丢：_rebuild_panes 里有日志快照）
-        self._apply_tree(self._tree, kind=self._layout_kind or "", notify=True)
-        return True
-
-    def _apply_pane_modes(self, tree: PaneNode) -> None:
-        """按 _pane_modes 修剪布局树（在 reconcile 之后调用，免得程序又被补回去）。"""
-        try:
-            panes = tree.panes()
-        except (RuntimeError, AttributeError):
-            return
-        for pane in panes:
-            programs = list(pane.programs)
-            for program_id in programs:
-                # manager key: bot_id:program_id（与 build_manager_key 一致）
-                key = build_manager_key(self.bot.id, program_id)
-                mode = self._pane_modes.get(key)
-                if mode == "single" and len(pane.programs) > 1:
-                    #  只保留这一个程序（该窗格的"只看该程序"）
-                    pane.programs = [program_id]
-                    pane.current = program_id
-                    break
-                if mode == "tabs":
-                    #  该窗格显示全部程序（按配置顺序补齐）
-                    all_ids = [p.id for p in self._programs_in_order()]
-                    pane.programs = list(all_ids)
-                    break
 
     def _install_splitter_tracking(self, splitter: QSplitter) -> None:
         """监听分隔条拖动：停止后把比例记进缓存并发出 layoutChanged。
