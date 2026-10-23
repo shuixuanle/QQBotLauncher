@@ -26,6 +26,64 @@ THEME = ROOT / "app" / "ui" / "theme.py"
 failures = []
 
 
+def main_window_source() -> str:
+    """main_window.py + 拆分出去的 mixin 模块的源码拼接（2026-10-23）。
+
+    工具栏搬到了 app/ui/toolbar.py、布局菜单搬到了 app/ui/layout_menu.py ——
+    检查器里很多断言是"某段代码在不在 main_window 里"，拼接后照旧成立，
+    也不用逐条改路径。
+    """
+    parts = []
+    for name in ("main_window.py", "toolbar.py", "layout_menu.py"):
+        path = ROOT / "app" / "ui" / name
+        if path.exists():
+            parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
+#: 拆分后 MainWindow 的方法分散在这几个模块里（2026-10-23）
+UI_MODULES = ("main_window.py", "toolbar.py", "layout_menu.py")
+
+
+def ui_sources():
+    """[(文件名, 源码), ...] —— 依次是 main_window / toolbar / layout_menu。"""
+    out = []
+    for name in UI_MODULES:
+        path = ROOT / "app" / "ui" / name
+        if path.exists():
+            out.append((name, path.read_text(encoding="utf-8")))
+    return out
+
+
+def ui_find_method(method_name):
+    """跨模块找一个方法：返回 (该模块源码, 方法源码片段)，找不到返回 ("", "")。"""
+    for _name, src in ui_sources():
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            continue
+        for cls in [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]:
+            for fn in cls.body:
+                if isinstance(fn, ast.FunctionDef) and fn.name == method_name:
+                    return src, (ast.get_source_segment(src, fn) or "")
+    return "", ""
+
+
+def ui_class_methods():
+    """跨模块收集所有类方法：{方法名: 源码}（同名以先出现的为准）。"""
+    found = {}
+    for _name, src in ui_sources():
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            continue
+        for cls in [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]:
+            for fn in cls.body:
+                if isinstance(fn, ast.FunctionDef) and fn.name not in found:
+                    found[fn.name] = ast.get_source_segment(src, fn) or ""
+    return found
+
+
 def check(label: str, cond: bool, detail: str = "") -> None:
     print(("  [OK]   " if cond else "  [FAIL] ") + label + (("  " + detail) if detail else ""))
     if not cond:
@@ -41,7 +99,7 @@ except (AttributeError, ValueError):
 
 
 def main() -> int:
-    src = MAIN.read_text(encoding="utf-8")
+    src = main_window_source()
     tree = ast.parse(src)
     cls = next(
         (n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "MainWindow"),
@@ -154,9 +212,10 @@ def main() -> int:
           "_restore_bot_tab_bar_preference()" in sc_src)
 
     print("\n[4.5] Bot 工具条（左栏折叠时替代左栏按钮）")
-    bot_bar = methods.get("_build_bot_bar")
-    check("存在 _build_bot_bar", bot_bar is not None)
-    bb_src = ast.get_source_segment(src, bot_bar) or "" if bot_bar else ""
+    #  _build_bot_bar 拆分后可能在 toolbar.py 里（2026-10-23）
+    _bar_src, bb_src = ui_find_method("_build_bot_bar")
+    check("存在 _build_bot_bar", bool(bb_src))
+    #  ⚠️ 不要覆盖 src：后面的断言还要在 main_window 里找动作定义（__init__ 里建的）
     check("  objectName = botBar", "botBar" in bb_src)
     check("  默认可见（唯一一条工具条，不随左栏显隐）",
           "setVisible(True)" in bb_src)
@@ -170,8 +229,8 @@ def main() -> int:
     # 下拉按钮与那个合并菜单
     check("  「当前 Bot」下拉按钮在工具栏里",
           "current_bot_button" in bb_src)
-    menu_src = methods.get("build_current_bot_menu")
-    menu_text = ast.get_source_segment(src, menu_src) or "" if menu_src else ""
+    #  「当前 Bot」菜单的构建方法拆分后在 toolbar.py（2026-10-23）
+    _menu_file, menu_text = ui_find_method("build_current_bot_menu")
     for action in ("action_start_bot", "action_stop_bot", "action_restart_bot"):
         check("  下拉菜单里有 {}".format(action), action in menu_text)
     #  两个下拉按钮有意用 QPushButton（QToolButton 带菜单时 Qt 会自己画一个小箭头，
@@ -182,7 +241,8 @@ def main() -> int:
     check("  存在 action_open_all_windows 动作定义",
           "self.action_open_all_windows = QAction(" in src)
     check("  它接到 open_all_windows", "open_all_windows)" in src)
-    check("  _build_toolbar 里调用了 _build_bot_bar", "_build_bot_bar()" in src)
+    check("  _build_toolbar 里调用了 _build_bot_bar",
+          "_build_bot_bar()" in ui_find_method("_build_toolbar")[1])
     vis_fn = methods.get("_update_bot_tab_bar_visible")
     vis_src = ast.get_source_segment(src, vis_fn) or "" if vis_fn else ""
     check("  可见性里包含 bot_bar", "bot_bar" in vis_src)
@@ -192,8 +252,7 @@ def main() -> int:
           "QToolBar#botBar" in THEME.read_text(encoding="utf-8"))
 
     print("\n[4.6] 只保留一行工具栏（真机确认的布局）")
-    main_bar = methods.get("_build_toolbar")
-    mb_src = ast.get_source_segment(src, main_bar) or "" if main_bar else ""
+    _main_file, mb_src = ui_find_method("_build_toolbar")
 
     def actions_of(text):
         found = []

@@ -30,6 +30,64 @@ WINDOW = ROOT / "app" / "ui" / "main_window.py"
 failures = []
 
 
+def main_window_source() -> str:
+    """main_window.py + 拆分出去的 mixin 模块的源码拼接（2026-10-23）。
+
+    工具栏搬到了 app/ui/toolbar.py、布局菜单搬到了 app/ui/layout_menu.py ——
+    检查器里很多断言是"某段代码在不在 main_window 里"，拼接后照旧成立，
+    也不用逐条改路径。
+    """
+    parts = []
+    for name in ("main_window.py", "toolbar.py", "layout_menu.py"):
+        path = ROOT / "app" / "ui" / name
+        if path.exists():
+            parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
+#: 拆分后 MainWindow 的方法分散在这几个模块里（2026-10-23）
+UI_MODULES = ("main_window.py", "toolbar.py", "layout_menu.py")
+
+
+def ui_sources():
+    """[(文件名, 源码), ...] —— 依次是 main_window / toolbar / layout_menu。"""
+    out = []
+    for name in UI_MODULES:
+        path = ROOT / "app" / "ui" / name
+        if path.exists():
+            out.append((name, path.read_text(encoding="utf-8")))
+    return out
+
+
+def ui_find_method(method_name):
+    """跨模块找一个方法：返回 (该模块源码, 方法源码片段)，找不到返回 ("", "")。"""
+    for _name, src in ui_sources():
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            continue
+        for cls in [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]:
+            for fn in cls.body:
+                if isinstance(fn, ast.FunctionDef) and fn.name == method_name:
+                    return src, (ast.get_source_segment(src, fn) or "")
+    return "", ""
+
+
+def ui_class_methods():
+    """跨模块收集所有类方法：{方法名: 源码}（同名以先出现的为准）。"""
+    found = {}
+    for _name, src in ui_sources():
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            continue
+        for cls in [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]:
+            for fn in cls.body:
+                if isinstance(fn, ast.FunctionDef) and fn.name not in found:
+                    found[fn.name] = ast.get_source_segment(src, fn) or ""
+    return found
+
+
 def check(label: str, cond: bool, detail: str = "") -> None:
     print(("  [OK]   " if cond else "  [FAIL] ") + label + (("  " + detail) if detail else ""))
     if not cond:
@@ -116,7 +174,7 @@ def main() -> int:
         return 1
     menu_src = MENU.read_text(encoding="utf-8")
     tab_src = TAB.read_text(encoding="utf-8")
-    window_src = WINDOW.read_text(encoding="utf-8")
+    window_src = main_window_source()
     menu_methods = methods(menu_src, "StartSelectionMenu")
 
     print("\n[1] 风格：和「布局」下拉一样是**纯原生 QAction** 菜单")
@@ -188,7 +246,8 @@ def main() -> int:
     check("主程序排最前（与界面一致）", "ROLE_PRIMARY" in menu_src)
 
     print("\n[4] 接线：入口都在**顶部工具栏**，启动路径只有一条")
-    window_methods = methods(window_src, "MainWindow")
+    #  拆分后方法分散在 main_window / toolbar / layout_menu（2026-10-23）
+    window_methods = ui_class_methods()
     s_pick_hint = window_methods.get("_on_start_pick_button", "")
     check("MainWindow 有 build_current_bot_menu（当前 Bot / 当前程序 两组）",
           "build_current_bot_menu" in window_methods)
@@ -246,8 +305,8 @@ def main() -> int:
           "start_pick_button.setMenu(" not in window_src
           and "current_bot_button.setMenu(" not in window_src)
     check("点一下就弹菜单（手动 exec，和「布局」按钮同一套做法）",
-          "menu.exec(button.mapToGlobal(button.rect().bottomLeft()))" in
-          methods(window_src, "MainWindow").get("_on_start_pick_button", ""))
+          "menu.exec(button.mapToGlobal(button.rect().bottomLeft()))"
+          in window_methods.get("_on_start_pick_button", ""))
     check("菜单每次点开时现建（默认勾选跟着当前机器人走）",
           "menu = self.build_start_selection_menu()" in s_pick_hint
           and "menu.exec(button.mapToGlobal(" in s_pick_hint)
