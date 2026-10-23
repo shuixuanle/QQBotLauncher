@@ -702,17 +702,18 @@ class MainWindow(QMainWindow):
         # N3.0：跟随系统时定时检查系统深浅（paletteChanged 在部分 Windows 上不上报）
         self._start_os_theme_watch()
 
-    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt 命名)
-        """窗口大小变化：把窗口最小宽度重新对齐到"内容的实际需要"。
+    def _apply_window_min_width(self) -> None:
+        """把窗口最小宽度对齐到"内容的实际需要"（幂等：只在数值变化时才设）。
 
-        真机 2026-10-06："没有解决对整个管理器窗口大小操作时被压缩的问题" ——
-        原因是主窗口自己写死了 `setMinimumWidth(460)`，而 Qt 里**显式设置的最小值
-        会盖过布局算出来的最小值**，于是把窗口拖到 460 宽时，控制条 / 左栏按钮
-        就被裁掉了。这里改成"跟着内容走"：取 max(460, minimumSizeHint().width())，
-        内容需要多宽，窗口就拦在多宽（高度不受影响）。
-        ⚠️ 只在数值变化时 setMinimumWidth（否则会变成"设最小值 → 重排 → 又设"的循环）。
+        为什么需要：主窗口早期写死过 `setMinimumWidth(460)`，而 Qt 里**显式设置的
+        最小值会盖过布局算出来的最小值** —— 于是窗口能被拖到 460 宽、控制条与左栏
+        按钮被裁（真机 2026-10-06）。现在改成跟着内容走。
+
+        ⚠️ 真机 2026-10-23："从窗口左边减小宽度到最小宽度时，整个管理器窗口会向右
+        移动，调整过一次窗口后就不再出现" —— 因为第一次拖动时这里才把最小值**抬高**，
+        Qt 为满足新最小值会把左边框往右推。所以现在改成**启动时就先算好**
+        （showEvent 里延迟调用），拖动时数值已稳定，不会再跳。
         """
-        super().resizeEvent(event)
         try:
             need = max(MIN_WINDOW_WIDTH, self.minimumSizeHint().width())
         except (RuntimeError, AttributeError, TypeError, ValueError):
@@ -721,8 +722,13 @@ class MainWindow(QMainWindow):
             self._window_min_width = need
             self.setMinimumWidth(need)
 
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt 命名)
+        """窗口大小变化：重新对齐窗口最小宽度（详见 _apply_window_min_width）。"""
+        super().resizeEvent(event)
+        self._apply_window_min_width()
+
     def showEvent(self, event) -> None:
-        """窗口第一次显示后，再补一次菜单栏配色（N2.8）。
+        """窗口第一次显示后：补一次菜单栏配色（N2.8）+ 定下窗口最小宽度。
 
         为什么必要：Qt 会在**控件首次绘制**时确定菜单栏的配色，此时若沿用
         构造阶段设下的那份，之后再切换主题就不会重取 —— 真机症状正是
@@ -735,6 +741,10 @@ class MainWindow(QMainWindow):
         self._menubar_synced_after_show = True
         QTimer.singleShot(0, self._sync_menubar_theme)
         QTimer.singleShot(120, self._sync_menubar_theme)
+        #  窗口最小宽度：启动时（窗口正在摆位，看不见跳）先算好，避免第一次拖动
+        #  窗口时 Qt 把左边框往右推（真机 2026-10-23 "整个窗口向右移动"）。
+        QTimer.singleShot(0, self._apply_window_min_width)
+        QTimer.singleShot(150, self._apply_window_min_width)
 
     def _sync_menubar_theme(self) -> None:
         """把当前主题的配色套到菜单栏上（可反复调用）。"""

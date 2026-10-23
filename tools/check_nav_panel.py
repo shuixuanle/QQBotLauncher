@@ -107,6 +107,15 @@ def main() -> int:
     check("  左栏按钮的最小宽度把布局边距也算进去了",
           "margins.left() + margins.right()" in src)
 
+    print("\n[7] 窗口最小宽度：启动时就定好（真机 2026-10-23 整窗右移）")
+    check("  有 _apply_window_min_width()（幂等、只在变化时设置）",
+          "def _apply_window_min_width(" in src
+          and "_window_min_width" in src)
+    check("  showEvent 里延迟调用（窗口摆位阶段就定下来，用户拖动时不再变）",
+          "QTimer.singleShot(0, self._apply_window_min_width)" in src)
+    check("  resizeEvent 仍然会重算（内容变了也能跟上）",
+          "self._apply_window_min_width()" in src)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 
