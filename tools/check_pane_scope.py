@@ -177,6 +177,23 @@ def main() -> int:
     check("  BotTab 保留 paneLayoutRequested 转发（窗格菜单将来还能用）",
           "paneLayoutRequested = pyqtSignal(str)" in _tab)
 
+    print("\n[12] 5.5 S2：布局按程序存/还原 + 旧数据迁移")
+    _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
+    _layout = (ROOT / "app" / "layout.py").read_text(encoding="utf-8")
+    check("  QSettings 键名有程序级一族",
+          "def settings_program_layout_key(" in _layout
+          and "def settings_program_tree_key(" in _layout
+          and "def settings_program_sizes_key(" in _layout)
+    check("  保存写到「当前焦点程序」名下",
+          "program_id = self._program_id_of_focus(target)" in _menu
+          and "settings_program_layout_key(bot_id, program_id)" in _menu)
+    check("  还原按「上次焦点那个程序」套用",
+          "settings_program_layout_key(bot_id, program_id), \"\")" in _menu
+          and "tab.set_layout(kind, notify=False" in _menu)
+    check("  旧数据会迁移到每个程序",
+          "def _migrate_layout_to_programs(" in _menu
+          and "layout_model.legacy_layout_keys(bot_id)" in _menu)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

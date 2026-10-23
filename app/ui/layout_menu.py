@@ -251,52 +251,156 @@ class LayoutMenuMixin:
             pass
 
     def _restore_pane_layout(self, bot_id: str, tab: BotTab) -> bool:
-        """打开窗口时套用 QSettings 里的布局偏好（模板 / 自定义树 / 比例 / 焦点）。"""
+        """打开窗口时套用布局偏好 —— **按"上次焦点那个程序"的偏好**（5.5 R2）。
+
+        顺序：
+          1. 先做旧数据迁移（bot 级 → 每个程序各一份，只做一次）；
+          2. 读 layout_focus/<bot> 得到上次焦点程序；没有就用主程序；
+          3. 按该程序的 kind / tree 套用，再恢复它的比例。
+        """
         restored = False
+        if tab is None:
+            return False
+        self._migrate_layout_to_programs(bot_id, tab)
+
+        #  上次焦点那个程序
+        program_id = ""
         try:
-            kind = str(
-                self._settings.value(layout_model.settings_layout_key(bot_id), "") or ""
-            ).strip()
+            focus_key = str(self._settings.value(
+                layout_model.settings_focus_key(bot_id), "") or "").strip()
+            program_id = tab._key_to_program.get(focus_key, "") if focus_key else ""
+        except (RuntimeError, AttributeError, TypeError):
+            program_id = ""
+        if not program_id:
+            try:
+                program_id = tab._primary_program_id() or ""
+            except (RuntimeError, AttributeError):
+                program_id = ""
+
+        kind = ""
+        try:
+            kind = str(self._settings.value(
+                layout_model.settings_program_layout_key(bot_id, program_id), "") or "").strip()
+        except (TypeError, ValueError):
+            kind = ""
+
+        try:
             if kind == layout_model.KIND_CUSTOM:
-                tree = layout_model.tree_from_json(
-                    self._settings.value(layout_model.settings_tree_key(bot_id), "")
-                )
+                tree = layout_model.tree_from_json(self._settings.value(
+                    layout_model.settings_program_tree_key(bot_id, program_id), ""))
                 if tree is not None:
                     restored = tab.apply_layout_tree(tree, notify=False)
             elif kind:
-                restored = tab.set_layout(kind, notify=False)
-
-            sizes = self._settings.value(layout_model.settings_sizes_key(bot_id), None)
-            if isinstance(sizes, dict) and sizes:
+                restored = tab.set_layout(kind, notify=False,
+                                          program_id=program_id)
+            #  比例：这个程序那一份（键形如 pane/<bot>/<prog>/sizes/<path>）
+            prefix = layout_model.settings_program_sizes_key(bot_id, program_id)
+            sizes = {}
+            for key in self._settings.allKeys():
+                if not str(key).startswith(prefix):
+                    continue
+                path = str(key)[len(prefix):].lstrip("/")
+                value = self._settings.value(key, None)
+                if path and isinstance(value, (list, tuple)) and value:
+                    sizes[path] = [int(v) for v in value]
+            if sizes:
                 tab.set_pane_sizes(sizes)
-                restored = True
-            elif sizes:
-                # QSettings 有时把字典读成字符串，这里忽略即可（比例退回默认）
-                pass
-
-            focus_key = str(
-                self._settings.value(layout_model.settings_focus_key(bot_id), "") or ""
-            ).strip()
-            if focus_key:
-                tab.focus_program(focus_key, scroll=False)
         except (RuntimeError, AttributeError, TypeError, ValueError):
-            return restored
+            pass
         return restored
 
+    def _program_id_of_focus(self, tab: Optional[BotTab]) -> str:
+        """当前焦点程序对应的 program id（拿不到返回空串）。"""
+        if tab is None:
+            return ""
+        try:
+            key = tab.focused_program()
+            return tab._key_to_program.get(key, "") if key else ""
+        except (RuntimeError, AttributeError):
+            return ""
+
+    def _program_ids_of(self, tab: Optional[BotTab]) -> List[str]:
+        """这个 tab 里配置顺序的程序 id（迁移时逐个写入）。"""
+        if tab is None:
+            return []
+        try:
+            return [program.id for program in tab._programs_in_order()]
+        except (RuntimeError, AttributeError):
+            return []
+
+    def _migrate_layout_to_programs(self, bot_id: str, tab: Optional[BotTab]) -> bool:
+        """旧数据（bot 级）→ 每个程序各复制一份。返回是否做过迁移。
+
+        真机 2026-10-23（方案 5.5 S2）：布局从"一个 bot 一棵树"改成"每个程序一套"，
+        老用户之前存的 kind/tree/sizes 归 bot，不迁移就会丢偏好 ✅。
+        """
+        if not bot_id or tab is None:
+            return False
+        legacy = layout_model.legacy_layout_keys(bot_id)
+        kind = str(self._settings.value(legacy[0], "") or "").strip()
+        tree_json = self._settings.value(legacy[1], "")
+        sizes = self._settings.value(legacy[2], None)
+        if not kind and not tree_json and not sizes:
+            return False
+        program_ids = self._program_ids_of(tab)
+        if not program_ids:
+            return False
+        for program_id in program_ids:
+            try:
+                if kind:
+                    self._settings.setValue(
+                        layout_model.settings_program_layout_key(bot_id, program_id), kind)
+                if tree_json:
+                    self._settings.setValue(
+                        layout_model.settings_program_tree_key(bot_id, program_id), tree_json)
+                if isinstance(sizes, dict) and sizes:
+                    for path, value in sizes.items():
+                        self._settings.setValue(
+                            layout_model.settings_program_sizes_key(
+                                bot_id, program_id, path), value)
+            except (TypeError, ValueError):
+                continue
+        try:
+            self._settings.sync()
+        except (TypeError, ValueError):
+            pass
+        tab.append_all("[布局] 已把这台机器原来的布局偏好迁移到 {} 个程序\n".format(
+            len(program_ids)))
+        return True
+
     def _save_pane_layout(self, bot_id: str, tab: Optional[BotTab] = None) -> None:
-        """把当前布局（模板 / 自定义树 / 比例 / 焦点）写进 QSettings。"""
+        """把当前布局写进 QSettings —— **写到当前焦点程序名下**（5.5 R2）。
+
+        每程序的键：pane/<bot>/<program>/kind | tree | sizes
+        「上次看的是谁」仍按 bot 存（layout_focus/<bot>），用来在打开窗口时决定
+        先按哪个程序的布局渲染。
+        """
         target = tab if tab is not None else self.tab_for(bot_id)
         if target is None or not bot_id:
             return
+        program_id = self._program_id_of_focus(target)
+        if not program_id:
+            return
         kind = target.layout_kind()
-        if kind == layout_model.KIND_CUSTOM:
-            self._remember_layout_tree(bot_id, target)
-        else:
-            self._remember_layout_kind(bot_id, kind)
         try:
+            if kind == layout_model.KIND_CUSTOM:
+                self._settings.setValue(
+                    layout_model.settings_program_tree_key(bot_id, program_id),
+                    layout_model.tree_to_json(target.layout_tree()))
+                self._settings.setValue(
+                    layout_model.settings_program_layout_key(bot_id, program_id),
+                    layout_model.KIND_CUSTOM)
+            else:
+                self._settings.setValue(
+                    layout_model.settings_program_layout_key(bot_id, program_id), kind)
+                self._settings.remove(
+                    layout_model.settings_program_tree_key(bot_id, program_id))
             sizes = target.pane_sizes()
             if sizes:
-                self._settings.setValue(layout_model.settings_sizes_key(bot_id), sizes)
+                for path, value in sizes.items():
+                    self._settings.setValue(
+                        layout_model.settings_program_sizes_key(bot_id, program_id, path),
+                        value)
             focused = target.focused_program()
             if focused:
                 self._settings.setValue(layout_model.settings_focus_key(bot_id), focused)
