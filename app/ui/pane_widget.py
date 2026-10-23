@@ -351,8 +351,9 @@ class PaneWidget(QWidget):
         self.actions_button.setVisible(False)      # 默认宽度够，先不显示
 
         row.addWidget(self.title_label, 1)     # 1 = 标题吃掉剩余空间（见下面的说明）
-        row.addWidget(self.pane_layout_button)  # 布局紧挨程序名（真机 2026-10-23）
         row.addWidget(self.status_label)
+        #  真机 2026-10-23："位置放在状态右边" —— 布局按钮跟在「● 已停止」后面
+        row.addWidget(self.pane_layout_button)
         row.addWidget(self.pid_label)
         row.addWidget(self.count_label)
         #  ⚠️ 这里**不能**再 addStretch(1)：上一步给标题设了 Ignored 尺寸策略

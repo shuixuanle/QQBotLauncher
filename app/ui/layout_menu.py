@@ -304,6 +304,20 @@ class LayoutMenuMixin:
         except (TypeError, ValueError):
             pass
 
+    def _on_pane_layout_requested(self, kind: str) -> None:
+        """窗格标题栏「布局」发来的请求：模板名 → apply_layout；"__reset__" → reset_layout。
+
+        真机 2026-10-23：布局入口从顶部搬进了窗格标题栏，所以这里要有人接住它 ✗
+        （第一版只把信号转发到 BotTab，主窗口没接 → 点了没反应）。
+        """
+        try:
+            if kind == "__reset__":
+                self.reset_layout()
+            elif kind:
+                self.apply_layout(kind)
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+
     def _on_tab_layout_changed(self, bot_id: str, _kind: str) -> None:
         """BotTab 报告布局或比例变化：立刻持久化。"""
         self._save_pane_layout(bot_id)

@@ -2068,6 +2068,8 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
             return None
 
         tab = BotTab(bot, self.config, self.manager, self)
+        #  窗格标题栏的「布局」请求（真机 2026-10-23：入口搬进窗格后由主窗口执行）
+        tab.paneLayoutRequested.connect(self._on_pane_layout_requested)
         # 重新打开窗口时补一次订阅，避免复用旧对象导致收不到日志/状态
         try:
             tab.subscribe_process_manager(self.manager)
