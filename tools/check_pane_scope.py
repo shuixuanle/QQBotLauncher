@@ -225,6 +225,19 @@ def main() -> int:
           "old_host.hide()" in _tab
           and _tab.index("old_host.hide()") < _tab.index("old_host.setParent(None)"))
 
+    print("\n[16] 单窗格已下线：菜单/顺序表里都不许再出现（真机 2026-10-23）")
+    _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    _layout = (ROOT / "app" / "layout.py").read_text(encoding="utf-8")
+    _order = _tab[_tab.find("LAYOUT_MENU_ORDER"):]
+    _order = _order[:_order.find(")") + 1]
+    check("  LAYOUT_MENU_ORDER 里没有 KIND_SINGLE",
+          "KIND_SINGLE" not in _order)
+    check("  标签表里也没有单窗格",
+          "KIND_SINGLE:" not in _layout.split("LAYOUT_KIND_LABELS")[1].split("}")[0])
+    check("  读到旧值 single 会归一到 tabs",
+          "def normalize_kind(" in _layout
+          and "return KIND_TABS if text == KIND_SINGLE else text" in _layout)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

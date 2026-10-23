@@ -141,7 +141,6 @@ LAYOUT_MENU_ORDER = (
     layout_model.KIND_H_LEFT_V,
     layout_model.KIND_H_RIGHT_V,
     layout_model.KIND_TABS,
-    layout_model.KIND_SINGLE,
 )
 
 
