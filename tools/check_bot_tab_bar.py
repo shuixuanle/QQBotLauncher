@@ -43,7 +43,7 @@ def main_window_source() -> str:
 
 #: 拆分后 MainWindow 的方法分散在这几个模块里（2026-10-23）
 UI_MODULES = ("main_window.py", "toolbar.py", "layout_menu.py",
-              "nav_panel.py", "nav_support.py")
+              "nav_panel.py", "nav_support.py", "settings_io.py")
 
 
 def ui_sources():
@@ -205,8 +205,8 @@ def main() -> int:
     n_src = nav_seg
     check("  toggle_nav 里同步可见性", "_update_bot_tab_bar_visible()" in n_src)
 
-    pref = methods.get("_restore_bot_tab_bar_preference")
-    check("存在 _restore_bot_tab_bar_preference（启动还原）", pref is not None)
+    pref_f, pref_seg = ui_find_method("_restore_bot_tab_bar_preference")
+    check("存在 _restore_bot_tab_bar_preference（启动还原）", bool(pref_seg))
     schedule_f, schedule_seg = ui_find_method("_schedule_nav_restore")
     sc_src = schedule_seg
     check("  _schedule_nav_restore 里调用了它",
