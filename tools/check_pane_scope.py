@@ -122,6 +122,34 @@ def main() -> int:
     for keyword in ("当前显示", "要启停全部程序"):
         check("  tooltip 含「{}」".format(keyword), keyword in src)
 
+    print("\n[9] 布局模板名以实际布局树为准（真机 2026-10-23）")
+    #  真机现象："【只看主程序】和【单窗格+全部标签】看起来一样"，而且布局菜单里
+    #  勾选的项与实际窗格对不上 —— 因为 layout_kind() 原来优先返回"记住的模板名"，
+    #  布局树一旦被别的路径换掉，记住的名字就过期了 ✗
+    check("  layout_kind() 先按树推断（layout_kind_of）",
+          "inferred = layout_model.layout_kind_of(self._tree)" in src)
+    check("  推断不出来才退回记住的模板名",
+          "return self._layout_kind or inferred" in src)
+    try:
+        import sys as _sys
+        _sys.path.insert(0, str(ROOT))
+        from app import layout as _L
+        ids = ["p1", "p2", "p3"]
+        pairs = []
+        for kind in (_L.KIND_SINGLE, _L.KIND_TABS, _L.KIND_V, _L.KIND_H,
+                     _L.KIND_H_LEFT_V, _L.KIND_H_RIGHT_V):
+            tree = _L.build_tree(kind, ids, "p1")
+            pairs.append((kind, _L.layout_kind_of(tree)))
+        check("  六个模板都能按形状唯一推断回来",
+              all(k == v for k, v in pairs), str(pairs))
+        single = _L.build_tree(_L.KIND_SINGLE, ids, "p1").panes()
+        tabs = _L.build_tree(_L.KIND_TABS, ids, "p1").panes()
+        check("  「只看主程序」只有 1 个程序、「单窗格+全部标签」有 3 个",
+              len(single) == 1 and len(single[0].programs) == 1
+              and len(tabs) == 1 and len(tabs[0].programs) == 3)
+    except Exception as exc:      # noqa: BLE001
+        check("  布局模板自检能跑起来", False, "{}: {}".format(type(exc).__name__, exc))
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

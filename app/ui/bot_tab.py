@@ -345,10 +345,23 @@ class BotTab(QWidget):
         return layout_model.clone_tree(self._tree) or PaneNode.pane()
 
     def layout_kind(self) -> str:
-        """当前布局模板名（用户没选过时按形状推断）。"""
-        if self._layout_kind:
-            return self._layout_kind
-        return layout_model.layout_kind_of(self._tree)
+        """当前布局模板名 —— **以实际的布局树为准**。
+
+        真机 2026-10-23："【只看主程序】和【单窗格+全部标签】看起来一样"，而且
+        布局菜单里勾选的项和实际看到的窗格对不上 —— 因为这里原来**优先返回
+        "记住的模板名"**（_layout_kind），一旦布局树被别的路径换掉（恢复自定义布局、
+        程序增删后对账重建…），记住的名字就成了过期数据 ✗。
+
+        现在改成先按树的形状推断（layout_kind_of）：
+          · 单窗格且只有 1 个程序 → 只看主程序
+          · 单窗格且多个程序（底部标签）→ 单窗格 + 全部标签
+        推断不出来（自定义树）才退回记住的模板名。这样菜单勾选与"布局说明"始终
+        和眼前看到的一致。
+        """
+        inferred = layout_model.layout_kind_of(self._tree)
+        if inferred and inferred != layout_model.KIND_CUSTOM:
+            return inferred
+        return self._layout_kind or inferred
 
     def layout_description(self) -> str:
         """可读的布局描述，用于状态栏/提示。"""
