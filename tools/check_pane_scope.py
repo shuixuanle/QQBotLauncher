@@ -209,6 +209,16 @@ def main() -> int:
     check("  套用时 notify=False（不触发保存/焦点回调）",
           "tab.set_layout(kind, notify=False, program_id=program_id)" in _menu)
 
+    print("\n[14] 单窗格下左栏能切到树外的程序（真机 2026-10-23）")
+    _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    _focus = _tab[_tab.find("    def focus_program("):]
+    _focus = _focus[:_focus.find("\n    def ", 10)] if "\n    def " in _focus[10:] else _focus
+    check("  focus_program 在程序不在树里时会用单窗格换进去",
+          "self.layout_kind() == layout_model.KIND_SINGLE" in _focus
+          and "program_id=program_id" in _focus)
+    check("  换进去之后仍然设置焦点（焦点标记与状态跟着走）",
+          "self._set_focus(key, notify=True)" in _focus)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

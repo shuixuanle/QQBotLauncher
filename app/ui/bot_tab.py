@@ -1049,6 +1049,15 @@ class BotTab(QWidget):
         左栏单击"某程序"时主窗口就是调这个。
         """
         if key not in self._views:
+            #  「单窗格」时，布局树里只有"当前那一个程序" —— 左栏点到别的程序时
+            #  它根本不在树里，_views 里也就没有它 ✗（真机 2026-10-23：
+            #  "还是无法切换到同实例下的其他程序"）。这时把它换进这个窗格即可。
+            program_id = self._key_to_program.get(key, "")
+            if program_id and self.layout_kind() == layout_model.KIND_SINGLE:
+                if self.set_layout(layout_model.KIND_SINGLE, notify=True,
+                                   program_id=program_id):
+                    self._set_focus(key, notify=True)
+                    return True
             return False
         pane = self.pane_of_key(key)
         if pane is not None:
