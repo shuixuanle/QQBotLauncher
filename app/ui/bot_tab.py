@@ -378,7 +378,7 @@ class BotTab(QWidget):
                    program_id: str = "") -> bool:
         """按模板名切换布局（返回是否有变化）。
 
-        `KIND_SINGLE`（「只看该程序」）特殊：显示的是**指定的那个程序**
+        `KIND_SINGLE`（「单窗格」）特殊：显示的是**指定的那个程序**
         （默认取窗格焦点，再退到主程序）—— 真机 2026-10-23 的需求：
         "只看该程序就是只看左侧高光对应的程序，同时底下的那排标签去掉"。
         `program_id` 由调用方（布局菜单）传左栏高亮的那一个。
@@ -791,14 +791,14 @@ class BotTab(QWidget):
         # 2) 布局与配置对账：用户选过布局 -> 保留；没选过 -> 默认布局
         if self._layout_kind == layout_model.KIND_CUSTOM:
             #  只有"自定义（拖出来的）布局"需要按配置对账（增删程序后补/删）。
-            #  模板布局必须**按模板重建** —— 真机 2026-10-23："选了「只看该程序」，
+            #  模板布局必须**按模板重建** —— 真机 2026-10-23："选了「单窗格」，
             #  底部标签还在"：原因是这里对单程序树也做了 reconcile，把其它程序
             #  又补回同一个窗格里，于是标签重新出现。
             tree, _report = layout_model.reconcile(
                 self._tree, program_ids, self._primary_program_id()
             )
         elif self._layout_kind is not None:
-            #  「只看该程序」要记住上次看的是哪个程序（用当前焦点，没有就主程序）——
+            #  「单窗格」要记住上次看的是哪个程序（用当前焦点，没有就主程序）——
             #  真机 2026-10-23："每个程序都会记忆上一次使用时的布局"。
             anchor = self._primary_program_id()
             if self._layout_kind == layout_model.KIND_SINGLE:

@@ -221,7 +221,12 @@ class LayoutMenuMixin:
         except (RuntimeError, AttributeError):
             current = ""
         if kind == current:
-            return False
+            #  "单窗格"要例外：它指的是"一个窗格、显示当前焦点那个程序"，
+            #  所以切到同实例的另一个程序时，得**在同一个窗格里换程序**，
+            #  否则那个程序就永远看不到了（真机 2026-10-23 反馈 ✗）。
+            if current != layout_model.KIND_SINGLE:
+                return False
+            kind = layout_model.KIND_SINGLE      # 继续往下走，用新的焦点程序重排
         self._applying_program_layout = True
         try:
             if kind == layout_model.KIND_CUSTOM:

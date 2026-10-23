@@ -129,7 +129,7 @@ LAYOUT_KIND_LABELS: Dict[str, str] = {
     KIND_H_LEFT_V: "左右分，左侧再上下分",
     KIND_H_RIGHT_V: "左右分，右侧再上下分",
     KIND_TABS: "单窗格 + 全部标签",
-    KIND_SINGLE: "只看该程序",     # 只看左栏高亮（焦点）那个程序；真机 2026-10-23 改名
+    KIND_SINGLE: "单窗格",         # 一个窗格，显示"当前焦点那个程序"；切焦点就换显示（真机 2026-10-23 改名）
     KIND_CUSTOM: "自定义（拖出来的布局）",
 }
 

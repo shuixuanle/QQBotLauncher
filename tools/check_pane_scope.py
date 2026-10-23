@@ -144,13 +144,13 @@ def main() -> int:
               all(k == v for k, v in pairs), str(pairs))
         single = _L.build_tree(_L.KIND_SINGLE, ids, "p1").panes()
         tabs = _L.build_tree(_L.KIND_TABS, ids, "p1").panes()
-        check("  「只看该程序」只有 1 个程序、「单窗格+全部标签」有 3 个",
+        check("  「单窗格」只有 1 个程序、「单窗格+全部标签」有 3 个",
               len(single) == 1 and len(single[0].programs) == 1
               and len(tabs) == 1 and len(tabs[0].programs) == 3)
     except Exception as exc:      # noqa: BLE001
         check("  布局模板自检能跑起来", False, "{}: {}".format(type(exc).__name__, exc))
 
-    print("\n[10] 「只看该程序」绑定左栏高亮那个程序（真机 2026-10-23）")
+    print("\n[10] 「单窗格」绑定左栏高亮那个程序（真机 2026-10-23）")
     _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
     _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
     check("  set_layout 支持指定 program_id",
@@ -171,7 +171,7 @@ def main() -> int:
           "self.pane_layout_button = None" in _pw)
     check("  顶部控制条有「布局」按钮（还原）",
           'self.layout_button = QPushButton("布局", bar)' in _tab)
-    check("  「只看该程序」跟随左栏高亮的程序（功能按程序）",
+    check("  「单窗格」跟随左栏高亮的程序（功能按程序）",
           "_nav_selected_program_key()" in _menu
           and "def _single_layout_program(" in _menu)
     #  5.5（2026-10-23）：原来那套 _pane_modes / paneModeRequested 已删除
