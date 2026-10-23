@@ -424,13 +424,23 @@ class PaneWidget(QWidget):
 
         鼠标移上去的 tooltip 里始终是**完整**标题（见 refresh_title），
         满足"移到缩略文本上能看到完整内容"。
+
+        ⚠️ 真机 2026-10-23："刚启动时程序名会出现意外省略，调整窗口大小后恢复" ——
+        启动瞬间布局还没算完，`label.width()` 极小（甚至只有几十像素），
+        用这个宽度去省略就会省过头 ✗。所以：
+          · 宽度小到不合理（< 24px）时**先不省略**，等布局稳定再算；
+          · refresh_title 里再用 QTimer.singleShot(0, ...) 补算一次
+            （那时布局已经完成 ✅）。
         """
         label = getattr(self, "title_label", None)
         full = getattr(self, "_full_title", "")
         if label is None or not full:
             return
         width = label.width()
-        if width <= 0:
+        if width < 24:
+            # 布局还没完成：此刻的宽度不可信，宁可先显示完整标题
+            if label.text() != full:
+                label.setText(full)
             return
         try:
             metrics = label.fontMetrics()
@@ -680,6 +690,9 @@ class PaneWidget(QWidget):
         # 完整标题留着：窄的时候显示省略版（"前半…"），鼠标移上去看完整 tooltip
         self._full_title = title
         self._apply_title_elide()
+        #  启动/重建时布局还没完成（label.width() 不可信），下一个事件循环再算一次 ——
+        #  真机 2026-10-23："刚启动时程序名会出现意外省略，调整窗口大小后恢复"。
+        QTimer.singleShot(0, self._apply_title_elide)
         tooltip = [title]
         if len(self.node.programs) > 1:
             tooltip.append("本窗格含 {} 个程序，用底部标签切换".format(len(self.node.programs)))

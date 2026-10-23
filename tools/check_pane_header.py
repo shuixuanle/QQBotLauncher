@@ -213,6 +213,14 @@ def main() -> int:
     check("  窗格分隔条够细（<=4px，别抢日志区宽度）但还抓得住（>=3px）",
           "setHandleWidth(3)" in tab_src or "setHandleWidth(4)" in tab_src)
 
+    print("\n[8] 标题省略的时机（真机 2026-10-23：刚启动省略过头，调整窗口后恢复）")
+    _pw = (ROOT / "app" / "ui" / "pane_widget.py")
+    _pw_text = _pw.read_text(encoding="utf-8") if _pw.exists() else ""
+    check("  布局未完成（宽度 < 24）时先显示完整标题",
+          "if width < 24:" in _pw_text)
+    check("  refresh_title 里用 singleShot(0) 补算一次",
+          "QTimer.singleShot(0, self._apply_title_elide)" in _pw_text)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 
