@@ -876,6 +876,18 @@ class BotTab(QWidget):
 
         # 4) 递归建新区域
         widget = self._create_node_widget(tree, self)
+        #  统一"单程序 vs 多程序"的外观（真机 2026-10-23：单程序实例下日志区域的
+        #  宽度、以及和上面那一栏的垂直距离都有细微差别）：
+        #  多程序时根节点是 QSplitter、单程序时是裸 PaneWidget —— 两者的外框/边距
+        #  处理不一样 ✗。这里把根节点统一套进一个"只有它一个孩子"的 QSplitter，
+        #  让两种情况的几何来源一致 ✅。
+        if not isinstance(widget, QSplitter):
+            wrapper = QSplitter(Qt.Orientation.Horizontal, self)
+            wrapper.setChildrenCollapsible(False)
+            wrapper.setHandleWidth(0)      # 只有一个孩子，留出 handle 就没意义了
+            wrapper.setContentsMargins(0, 0, 0, 0)
+            wrapper.addWidget(widget)
+            widget = wrapper
         self._splitter_host = widget
         self._root_splitter = widget if isinstance(widget, QSplitter) else None
         self._pane_host_layout.addWidget(widget, 1)

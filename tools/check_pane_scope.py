@@ -263,6 +263,12 @@ def main() -> int:
     check("  Ctrl +/-/0 快捷键",
           "QShortcut" in _pw_py and "Ctrl++" in _pw_py and "Ctrl+0" in _pw_py)
 
+    print("\n[19] 单程序/多程序实例的日志区几何一致（真机 2026-10-23）")
+    _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    check("  根节点统一套进单孩子 QSplitter",
+          "if not isinstance(widget, QSplitter):" in _tab
+          and "wrapper.setHandleWidth(0)" in _tab)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 
