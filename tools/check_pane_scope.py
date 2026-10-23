@@ -163,37 +163,19 @@ def main() -> int:
           "if self._layout_kind == layout_model.KIND_SINGLE:" in _tab
           and "anchor = focus_id" in _tab)
 
-    print("\n[11] 窗格级布局：标题栏里的布局下拉，按程序记忆（真机 2026-10-23）")
+    print("\n[11] 布局入口：还原到顶部控制条，功能按「左栏高亮的程序」（真机 2026-10-23 最终）")
     _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
     _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
-    #  2026-10-23 第二轮：布局菜单整段搬进窗格标题栏（完整模板列表 + 恢复默认），
-    #  位置紧挨程序名；窗格级模式（single/tabs）仍保留给 set_pane_mode 用。
-    check("  窗格标题栏有 pane_layout_button（完整模板菜单 + 恢复默认）",
-          'self.pane_layout_button = QPushButton("布局", bar)' in _pw
-          and "LAYOUT_KIND_LABELS.items()" in _pw
-          and "_emit_pane_layout(\"__reset__\")" in _pw)
-    #  真机 2026-10-23 第二轮修正："干脆框住的按【当前 bot】的样式来处理" ——
-    #  回到"单按钮 + 框架自带箭头"（和「当前 Bot」一致），不再拆成两个控件。
-    check("  布局用「当前 Bot」那种单按钮 + 框架箭头",
-          'self.pane_layout_button = QPushButton("布局", bar)' in _pw
-          and "self.pane_layout_button.setMenu(_pane_menu)" in _pw)
-    check("  布局按钮紧挨程序名（在标题之后，不在最右边）",
-          _pw.index("row.addWidget(self.pane_layout_button)")
-          < _pw.index("row.addWidget(self.actions_button)")
-          if "row.addWidget(self.pane_layout_button)" in _pw
-          and "row.addWidget(self.actions_button)" in _pw else False)
-    check("  BotTab 把窗格的布局请求转发给主窗口",
-          "paneLayoutRequested = pyqtSignal(str)" in _tab
-          and "pane.paneLayoutRequested.connect(self.paneLayoutRequested)" in _tab)
-    check("  顶部控制条不再放布局按钮（入口已搬走）",
-          "self.layout_button = None" in _tab)
-    check("  窗格发出 paneModeRequested(program_key, mode)",
-          "paneModeRequested = pyqtSignal(str, str)" in _pw)
-    check("  BotTab 接住并按程序记忆（_pane_modes + set_pane_mode）",
-          "self._pane_modes: Dict[str, str] = {}" in _tab
-          and "def set_pane_mode(" in _tab)
-    check("  重建时按模式修剪窗格（在 reconcile 之后）",
-          "self._apply_pane_modes(tree)" in _tab)
+    _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
+    check("  窗格标题栏不再挂「布局」（多窗格时多余）",
+          "self.pane_layout_button = None" in _pw)
+    check("  顶部控制条有「布局」按钮（还原）",
+          'self.layout_button = QPushButton("布局", bar)' in _tab)
+    check("  「只看该程序」跟随左栏高亮的程序（功能按程序）",
+          "_nav_selected_program_key()" in _menu
+          and "def _single_layout_program(" in _menu)
+    check("  BotTab 保留 paneLayoutRequested 转发（窗格菜单将来还能用）",
+          "paneLayoutRequested = pyqtSignal(str)" in _tab)
 
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0

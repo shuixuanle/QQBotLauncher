@@ -622,8 +622,12 @@ class BotTab(QWidget):
         self.edit_button.setToolTip("打开该机器人的配置对话框")
         self.edit_button.clicked.connect(lambda: self.editRequested.emit(self.bot.id))
 
-        #  真机 2026-10-23：布局入口搬到窗格标题栏（紧挨程序名），这里不再放按钮 ✅
-        self.layout_button = None
+        #  真机 2026-10-23（最终）：布局入口**还原到这一栏**（窗格标题栏放不下 / 多余）；
+        #  功能仍是"按程序"——菜单作用于左栏高亮的那个程序（见 LayoutMenuMixin）。
+        self.layout_button = QPushButton("布局", bar)
+        self.layout_button.setToolTip(
+            "分屏布局（作用于左栏高亮的那个程序；同一实例的其他程序共享这套排版）")
+        self.layout_button.clicked.connect(self._on_layout_button)
 
         self.layout_label = QLabel("", bar)
         self.layout_label.setStyleSheet("color: {};".format(muted_text_color(self)))

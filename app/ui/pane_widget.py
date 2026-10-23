@@ -298,26 +298,10 @@ class PaneWidget(QWidget):
         self.clear_button.setToolTip("清空该窗格里的日志显示")
         self.clear_button.clicked.connect(self.clear_log)
 
-        # ---- 窗格级布局（真机 2026-10-23）----
-        #  "把上面那一栏的布局完整搬到这一栏，与程序名绑定" —— 所以这里的菜单就是
-        #  原来 BotTab 控制条那个「布局 ▾」的**完整模板列表**，只是入口长在窗格里、
-        #  紧挨着程序名（左侧）。点了仍然改整个实例区（等同于原来的顶部入口）。
-        #  真机 2026-10-23："与右边看着会有点突出" —— 原因是按钮文字里又写了一个
-        #  "▾"，而挂了菜单的 QPushButton **自己就会画一个小箭头**，两个箭头叠一起
-        #  显得和右边四个纯文字按钮不是一路。这里只写"布局"两个字，箭头交给框架。
-        self.pane_layout_button = QPushButton("布局", bar)
-        self.pane_layout_button.setToolTip("分屏布局（与顶部那一栏的功能相同，入口在这里）")
-        _pane_menu = QMenu(self.pane_layout_button)
-        for _kind, _label in LAYOUT_KIND_LABELS.items():
-            _act = QAction(_label, _pane_menu)
-            _act.triggered.connect(lambda _checked=False, k=_kind: self._emit_pane_layout(k))
-            _pane_menu.addAction(_act)
-        _pane_menu.addSeparator()
-        _act_reset = QAction("恢复默认布局", _pane_menu)
-        _act_reset.triggered.connect(lambda: self._emit_pane_layout("__reset__"))
-        _pane_menu.addAction(_act_reset)
-        self.pane_layout_button.setMenu(_pane_menu)
-        self.pane_layout_button.setMaximumHeight(22)
+        #  真机 2026-10-23（最终）：多个程序并排时，每个窗格都挂一个「布局」
+        #  是多余的 ✗ —— 入口已还原到顶部控制条，这里不再放按钮。
+        self.pane_layout_button = None
+        self.pane_layout_menu = None
 
         # ---- 缩略模式（真机 2026-10-05 用户设计）----
         # 现象：左右分屏时，**两个**窗格的标题行都要"显示全"，于是和左侧栏抢宽度：
@@ -355,11 +339,6 @@ class PaneWidget(QWidget):
 
         row.addWidget(self.title_label, 1)     # 1 = 标题吃掉剩余空间（见下面的说明）
         row.addWidget(self.status_label)
-        #  真机 2026-10-23：布局按钮跟在「● 已停止」后面；
-        #  旁边只留 2px，别让这一段的间隔比右边按钮之间更大。
-        row.addSpacing(2)
-        row.addWidget(self.pane_layout_button)
-        row.addSpacing(2)
         row.addWidget(self.pid_label)
         row.addWidget(self.count_label)
         #  ⚠️ 这里**不能**再 addStretch(1)：上一步给标题设了 Ignored 尺寸策略
