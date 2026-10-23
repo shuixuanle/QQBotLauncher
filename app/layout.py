@@ -53,6 +53,12 @@ __all__ = [
     "SETTINGS_PANE_SIZES",
     "SETTINGS_PANE_FOCUS",
     "SETTINGS_PANE_PREFIXES",
+    "SETTINGS_PANE_PROGRAM_PREFIX",
+    "settings_program_layout_key",
+    "settings_program_tree_key",
+    "settings_program_sizes_key",
+    "program_layout_keys",
+    "legacy_layout_keys",
     "build_default_tree",
     "build_tree",
     "reconcile",
@@ -165,6 +171,58 @@ def settings_sizes_key(bot_id: str, node_path: str = "") -> str:
     path = (node_path or "").strip("/")
     base = SETTINGS_PANE_SIZES + (bot_id or "")
     return "{}/{}".format(base, path) if path else base
+
+
+# ---------------------------------------------------------------------------
+# 5.5：每个程序一套布局（真机 2026-10-23，方案见 _local/方案-5.5-按程序布局.md）
+#
+# 从"一个 bot 一棵树"改成"每个程序各记一套"：kind / 自定义树 / 比例都按
+# (bot_id, program_id) 存。旧的 bot 级键（上面那几个函数）保留——只用于迁移。
+# ---------------------------------------------------------------------------
+
+#: 程序级布局的前缀（后面拼 bot_id/program_id）
+SETTINGS_PANE_PROGRAM_PREFIX = "pane/"
+
+
+def _program_base(bot_id: str, program_id: str) -> str:
+    """程序级布局的公共前缀：pane/<bot_id>/<program_id>。"""
+    return "{}{}/{}/".format(SETTINGS_PANE_PROGRAM_PREFIX, bot_id or "", program_id or "")
+
+
+def settings_program_layout_key(bot_id: str, program_id: str) -> str:
+    """QSettings 里"这个程序用哪个模板"的键。"""
+    return _program_base(bot_id, program_id) + "kind"
+
+
+def settings_program_tree_key(bot_id: str, program_id: str) -> str:
+    """QSettings 里"这个程序的自定义布局树"的键。"""
+    return _program_base(bot_id, program_id) + "tree"
+
+
+def settings_program_sizes_key(bot_id: str, program_id: str,
+                               node_path: str = "") -> str:
+    """QSettings 里"这个程序的某个分割节点比例"的键（node_path 空 = 整页）。"""
+    base = _program_base(bot_id, program_id) + "sizes"
+    path = (node_path or "").strip("/")
+    return "{}/{}".format(base, path) if path else base
+
+
+def program_layout_keys(bot_id: str, program_id: str) -> List[str]:
+    """这个程序所有布局键（迁移/清理时用）。"""
+    return [
+        settings_program_layout_key(bot_id, program_id),
+        settings_program_tree_key(bot_id, program_id),
+        settings_program_sizes_key(bot_id, program_id),
+    ]
+
+
+def legacy_layout_keys(bot_id: str) -> List[str]:
+    """旧的 bot 级布局键（迁移完成后可以清掉）。"""
+    return [
+        settings_layout_key(bot_id),
+        settings_tree_key(bot_id),
+        settings_sizes_key(bot_id),
+    ]
 
 
 def settings_focus_key(bot_id: str) -> str:
