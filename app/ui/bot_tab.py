@@ -348,6 +348,25 @@ class BotTab(QWidget):
         """当前布局树（深拷贝）。"""
         return layout_model.clone_tree(self._tree) or PaneNode.pane()
 
+    def set_log_font_size(self, size: int) -> int:
+        """把日志字号套到这个实例区的所有日志视图上（布局菜单里调）。"""
+        applied = int(size)
+        for view in list(getattr(self, "_views", {}).values()):
+            try:
+                applied = view.set_log_font_size(size)
+            except (RuntimeError, AttributeError):
+                continue
+        return applied
+
+    def log_font_size(self) -> int:
+        """当前日志字号（取第一个视图的，没有就默认 10）。"""
+        for view in list(getattr(self, "_views", {}).values()):
+            try:
+                return int(view.log_font_size())
+            except (RuntimeError, AttributeError):
+                return 10
+        return 10
+
     def layout_kind(self) -> str:
         """当前布局模板名 —— **以实际的布局树为准**。
 

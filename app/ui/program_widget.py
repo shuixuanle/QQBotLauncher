@@ -407,7 +407,9 @@ class ProgramWidget(QWidget):
         self.editor.setMaximumBlockCount(self._max_lines)
         self.editor.setFont(monospace_font(9))
         self._apply_tab_stops()
-        self.editor.setPlaceholderText("（暂无日志输出）")
+        #  真机 2026-10-23："初始文本要么删了，要么改成极其简短的说明书，
+        #  然后程序启动后消失" —— 用 placeholder：启动一有输出它就自动消失 ✅
+        self.editor.setPlaceholderText("（暂无输出 · 启动后显示 · Ctrl +/− 调字号）")
         self.editor.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.editor.setMinimumHeight(MIN_EDITOR_HEIGHT)
         self.editor.setTextInteractionFlags(

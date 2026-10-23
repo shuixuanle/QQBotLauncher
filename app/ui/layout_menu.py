@@ -101,6 +101,28 @@ class LayoutMenuMixin:
         reset.triggered.connect(self.reset_layout)
         menu.addAction(reset)
 
+        #  日志字号（真机 2026-10-23："在布局那边搞个日志字号设置"）
+        menu.addSeparator()
+        current_size = 10
+        if tab is not None:
+            try:
+                current_size = int(tab.log_font_size())
+            except (RuntimeError, AttributeError):
+                current_size = 10
+        font_header = QAction("日志字号：{} pt".format(current_size), menu)
+        font_header.setEnabled(False)
+        menu.addAction(font_header)
+        for label, delta in (("  加大（Ctrl +）", 1), ("  减小（Ctrl -）", -1)):
+            action = QAction(label, menu)
+            action.setEnabled(bool(bot_id))
+            action.triggered.connect(
+                lambda _checked=False, d=delta: self._change_log_font(d))
+            menu.addAction(action)
+        font_reset = QAction("  重置为默认（12 pt 以下也能看清）", menu)
+        font_reset.setEnabled(bool(bot_id))
+        font_reset.triggered.connect(self._reset_log_font)
+        menu.addAction(font_reset)
+
         menu.addSeparator()
         apply_all = QAction("应用到全部机器人", menu)
         apply_all.setEnabled(bool(self.config.bots))
@@ -186,6 +208,33 @@ class LayoutMenuMixin:
 
     #: 防重入：切焦点 → 重排 → layoutChanged → 保存 … 不能再触发一次切焦点
     _applying_program_layout = False
+
+    def _change_log_font(self, delta: int) -> None:
+        """布局菜单里的「日志字号 ±」：套到当前机器人的所有日志视图。"""
+        bot_id = self._layout_target_bot_id()
+        tab = self.tab_for(bot_id) if bot_id else None
+        if tab is None:
+            return
+        try:
+            size = int(tab.log_font_size()) + int(delta)
+            size = tab.set_log_font_size(size)
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+        self.statusBar().showMessage("日志字号：{} pt".format(size), 3000)
+        self._rebuild_layout_menu()
+
+    def _reset_log_font(self) -> None:
+        """布局菜单里的「重置为默认字号」。"""
+        bot_id = self._layout_target_bot_id()
+        tab = self.tab_for(bot_id) if bot_id else None
+        if tab is None:
+            return
+        try:
+            size = tab.set_log_font_size(10)
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+        self.statusBar().showMessage("日志字号已重置为 {} pt".format(size), 3000)
+        self._rebuild_layout_menu()
 
     def _apply_program_layout(self, bot_id: str, program_key: str) -> bool:
         """5.5（R2）：把某个程序的布局偏好套到界面上。
@@ -433,11 +482,15 @@ class LayoutMenuMixin:
             except (TypeError, ValueError):
                 continue
         try:
+            #  迁移完就删掉旧键 —— 否则每次打开窗口都会再迁移一次，
+            #  日志区每次都冒出一行"[布局] 已迁移…"（真机 2026-10-23 反馈 ✗）
+            for key in legacy:
+                self._settings.remove(key)
             self._settings.sync()
         except (TypeError, ValueError):
             pass
-        tab.append_all("[布局] 已把这台机器原来的布局偏好迁移到 {} 个程序\n".format(
-            len(program_ids)))
+        #  只写进日志一次，而且尽量短
+        tab.append_all("[布局] 旧布局偏好已迁移到 {} 个程序\n".format(len(program_ids)))
         return True
 
     def _save_pane_layout(self, bot_id: str, tab: Optional[BotTab] = None) -> None:
