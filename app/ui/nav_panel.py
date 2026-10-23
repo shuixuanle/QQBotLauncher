@@ -1005,6 +1005,25 @@ class NavPanelMixin:
             )
             layout_menu.addAction(item)
         layout_menu.addSeparator()
+        #  日志字号（真机 2026-10-23：左栏这边也要能调）
+        layout_menu.addSeparator()
+        _size = 10
+        if tab is not None:
+            try:
+                _size = int(tab.log_font_size())
+            except (RuntimeError, AttributeError):
+                _size = 10
+        _font_header = QAction("日志字号：{} pt".format(_size), layout_menu)
+        _font_header.setEnabled(False)
+        layout_menu.addAction(_font_header)
+        for _label, _delta in (("  加大", 1), ("  减小", -1)):
+            _item = QAction(_label, layout_menu)
+            _item.setEnabled(bool(bot_id))
+            _item.triggered.connect(
+                lambda _checked=False, d=_delta, b=bot_id: self._change_log_font_for(b, d)
+            )
+            layout_menu.addAction(_item)
+
         reset_item = QAction("恢复默认布局", layout_menu)
         reset_item.setEnabled(bool(bot_id))
         reset_item.triggered.connect(

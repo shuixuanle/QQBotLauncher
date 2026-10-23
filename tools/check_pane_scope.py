@@ -232,6 +232,11 @@ def main() -> int:
     _order = _order[:_order.find(")") + 1]
     check("  LAYOUT_MENU_ORDER 里没有 KIND_SINGLE",
           "KIND_SINGLE" not in _order)
+    _kinds = (_ROOT_MENU := (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8"))
+    _kinds = _kinds[_kinds.find("def _layout_kinds"):]
+    _kinds = _kinds[:_kinds.find("]") + 1]
+    check("  _layout_kinds() 里也没有 KIND_SINGLE（左栏子菜单用它）",
+          "KIND_SINGLE" not in _kinds)
     check("  标签表里也没有单窗格",
           "KIND_SINGLE:" not in _layout.split("LAYOUT_KIND_LABELS")[1].split("}")[0])
     check("  读到旧值 single 会归一到 tabs",

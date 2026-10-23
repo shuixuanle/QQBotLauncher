@@ -31,7 +31,7 @@ class LayoutMenuMixin:
             layout_model.KIND_H_LEFT_V,
             layout_model.KIND_H_RIGHT_V,
             layout_model.KIND_TABS,
-            layout_model.KIND_SINGLE,
+            #  KIND_SINGLE（单窗格）已下线（真机 2026-10-23），这里不能再列 ✗
         ]
 
     def _current_layout_tab(self) -> Optional[BotTab]:
