@@ -302,7 +302,10 @@ class PaneWidget(QWidget):
         #  "把上面那一栏的布局完整搬到这一栏，与程序名绑定" —— 所以这里的菜单就是
         #  原来 BotTab 控制条那个「布局 ▾」的**完整模板列表**，只是入口长在窗格里、
         #  紧挨着程序名（左侧）。点了仍然改整个实例区（等同于原来的顶部入口）。
-        self.pane_layout_button = QPushButton("布局 \u25be", bar)
+        #  真机 2026-10-23："与右边看着会有点突出" —— 原因是按钮文字里又写了一个
+        #  "▾"，而挂了菜单的 QPushButton **自己就会画一个小箭头**，两个箭头叠一起
+        #  显得和右边四个纯文字按钮不是一路。这里只写"布局"两个字，箭头交给框架。
+        self.pane_layout_button = QPushButton("布局", bar)
         self.pane_layout_button.setToolTip("分屏布局（与顶部那一栏的功能相同，入口在这里）")
         _pane_menu = QMenu(self.pane_layout_button)
         for _kind, _label in LAYOUT_KIND_LABELS.items():

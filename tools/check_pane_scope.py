@@ -169,7 +169,7 @@ def main() -> int:
     #  2026-10-23 第二轮：布局菜单整段搬进窗格标题栏（完整模板列表 + 恢复默认），
     #  位置紧挨程序名；窗格级模式（single/tabs）仍保留给 set_pane_mode 用。
     check("  窗格标题栏有 pane_layout_button（完整模板菜单 + 恢复默认）",
-          "self.pane_layout_button = QPushButton(" in _pw
+          'self.pane_layout_button = QPushButton("布局", bar)' in _pw
           and "LAYOUT_KIND_LABELS.items()" in _pw
           and "_emit_pane_layout(\"__reset__\")" in _pw)
     check("  布局按钮紧挨程序名（在标题之后，不在最右边）",
