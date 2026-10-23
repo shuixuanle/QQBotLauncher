@@ -348,6 +348,15 @@ class BotTab(QWidget):
         """当前布局树（深拷贝）。"""
         return layout_model.clone_tree(self._tree) or PaneNode.pane()
 
+    def _change_log_font(self, delta) -> None:
+        """控制条「布局」菜单里的日志字号：delta=None 表示重置为默认。"""
+        try:
+            current = int(self.log_font_size())
+            target = 10 if delta is None else current + int(delta)
+            self.set_log_font_size(target)
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+
     def set_log_font_size(self, size: int) -> int:
         """把日志字号套到这个实例区的所有日志视图上（布局菜单里调）。"""
         applied = int(size)
@@ -1404,6 +1413,22 @@ class BotTab(QWidget):
         reset = QAction("恢复默认布局", menu)
         reset.triggered.connect(lambda: self.reset_layout())
         menu.addAction(reset)
+
+        #  日志字号（真机 2026-10-23：控制条这个「布局」里也要有 ——
+        #  之前只加在「视图 → 分屏布局」和左栏右键里 ✗）
+        menu.addSeparator()
+        size_header = QAction("日志字号：{} pt".format(self.log_font_size()), menu)
+        size_header.setEnabled(False)
+        menu.addAction(size_header)
+        bigger = QAction("加大（Ctrl +）", menu)
+        bigger.triggered.connect(lambda: self._change_log_font(+1))
+        menu.addAction(bigger)
+        smaller = QAction("减小（Ctrl -）", menu)
+        smaller.triggered.connect(lambda: self._change_log_font(-1))
+        menu.addAction(smaller)
+        font_reset = QAction("重置为默认字号", menu)
+        font_reset.triggered.connect(lambda: self._change_log_font(None))
+        menu.addAction(font_reset)
         return menu
 
     # ------------------------------------------------------------------
