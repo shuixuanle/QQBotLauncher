@@ -238,6 +238,15 @@ def main() -> int:
           "def normalize_kind(" in _layout
           and "return KIND_TABS if text == KIND_SINGLE else text" in _layout)
 
+    print("\n[17] 进度条：单独的 \\r 覆盖当前行（真机 2026-10-23：tts 进度条显示不全）")
+    _pw_py = (ROOT / "app" / "ui" / "program_widget.py").read_text(encoding="utf-8")
+    check("  归一化不再把单独的 \\r 当换行",
+          'text.replace("\\r\\n", "\\n")' in _pw_py
+          and '.replace("\\r", "\\n")' not in _pw_py)
+    check("  append_log 按 \\r 分段并覆盖最后一行",
+          "_overwrite_last_line" in _pw_py
+          and 'content.split("\\r")' in _pw_py)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

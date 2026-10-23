@@ -104,8 +104,10 @@ def normalize_log_text(text: object) -> str:
     if not isinstance(text, str):
         text = str(text)
 
-    # QProcess / 重定向输出里常见 \r\n 与单独 \r，统一成 \n
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    # QProcess / 重定向输出里常见 \r\n；单独的 \r 是**进度条原地刷新**，
+    # 不能当换行处理（真机 2026-10-23：ATRI 的 tts 进度条显示不全）。
+    # 这里只把真正的换行 \r\n 归一，单独 \r 留给 append_log 做"覆盖当前行"。
+    text = text.replace("\r\n", "\n")
     if not text:
         return text
 
@@ -134,7 +136,8 @@ def normalize_raw_text(text: object) -> str:
             text = text.decode("gbk", errors="replace")
     if not isinstance(text, str):
         text = str(text)
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+    #  与 normalize_log_text 保持一致：单独的 \r 是进度条刷新，不能当换行 ✗
+    return text.replace("\r\n", "\n")
 
 
 def monospace_font(point_size: int = 9) -> QFont:
@@ -444,6 +447,25 @@ class ProgramWidget(QWidget):
     # 核心 API
     # ------------------------------------------------------------------
 
+    def _overwrite_last_line(self) -> None:
+        """删掉最后一行已写入的内容（"\r 回到行首"的效果）。
+
+        进度条（tqdm 等）用 `\r` 原地刷新：上一段还没写完的内容要被新内容盖掉，
+        否则每刷新一次就多一行不完整的进度条 ✗（真机 2026-10-23）。
+        """
+        editor = getattr(self, "editor", None)
+        if editor is None:
+            return
+        try:
+            cursor = editor.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.End)
+            cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock,
+                                QTextCursor.MoveMode.KeepAnchor)
+            if cursor.hasSelection():
+                cursor.removeSelectedText()
+        except (RuntimeError, AttributeError):
+            return
+
     def append_log(self, text: object) -> None:
         """追加一段日志文本（自动补换行、限制行数、按需滚动到底部）。
 
@@ -465,10 +487,17 @@ class ProgramWidget(QWidget):
         scrollbar = self.editor.verticalScrollBar()
         previous = scrollbar.value()
 
-        self._remember_raw(content)     # 先留原文（换主题时要靠它重画）
-        self._write_runs(content)
+        #  进度条：单独的 \r 表示"回到行首覆盖当前行"（tqdm 之类）
+        segments = content.split("\r")
+        for index, segment in enumerate(segments):
+            if index:
+                self._overwrite_last_line()
+            if not segment:
+                continue
+            self._remember_raw(segment)   # 先留原文（换主题时要靠它重画）
+            self._write_runs(segment)
 
-        self._line_count += content.count("\n")
+        self._line_count += sum(part.count("\n") for part in segments)
         self._update_count_label()
 
         if stick:
