@@ -150,6 +150,19 @@ def main() -> int:
     except Exception as exc:      # noqa: BLE001
         check("  布局模板自检能跑起来", False, "{}: {}".format(type(exc).__name__, exc))
 
+    print("\n[10] 「只看该程序」绑定左栏高亮那个程序（真机 2026-10-23）")
+    _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
+    _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
+    check("  set_layout 支持指定 program_id",
+          "def set_layout(self, kind: str, notify: bool = True," in _tab
+          and "program_id: str = \"\"" in _tab)
+    check("  布局菜单把「左栏高亮的程序」传下去",
+          "_single_layout_program(bot_id)" in _menu
+          and "_nav_selected_program_key()" in _menu)
+    check("  重建时沿用记住的那个程序（不是总回主程序）",
+          "if self._layout_kind == layout_model.KIND_SINGLE:" in _tab
+          and "anchor = focus_id" in _tab)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

@@ -121,7 +121,8 @@ class LayoutMenuMixin:
             return False
         tab = self.tab_for(bot_id)
         if tab is not None:
-            ok = tab.set_layout(kind, notify=True)
+            ok = tab.set_layout(kind, notify=True,
+                                program_id=self._single_layout_program(bot_id))
             if ok:
                 self._after_layout_changed(bot_id, kind)
             return ok
@@ -180,6 +181,28 @@ class LayoutMenuMixin:
             self._remember_layout_tree(bot_id, self.tab_for(bot_id))
         self._rebuild_layout_menu()
         self._schedule_nav_refresh(bot_id)
+
+    def _single_layout_program(self, bot_id: str) -> str:
+        """「只看该程序」要看哪個程序：优先**左栏高亮**的那一个，否则返回空。
+
+        真机 2026-10-23："只看该程序就是只看左侧高光对应的程序" —— 之前这里
+        退回了"窗格焦点"（通常就是主程序），所以用户看到永远只有主程序 ✗。
+        """
+        key = ""
+        try:
+            key = self._nav_selected_program_key() or ""
+        except (RuntimeError, AttributeError):
+            key = ""
+        if not key:
+            return ""
+        tab = self.tab_for(bot_id)
+        if tab is None:
+            return ""
+        try:
+            program_id = tab._key_to_program.get(key, "")
+        except (RuntimeError, AttributeError):
+            return ""
+        return program_id if program_id else ""
 
     def _remember_layout_kind(self, bot_id: str, kind: str) -> None:
         """把布局模板名写进 QSettings（本机界面偏好）。"""

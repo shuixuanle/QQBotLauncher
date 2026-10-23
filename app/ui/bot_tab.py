@@ -372,20 +372,24 @@ class BotTab(QWidget):
         }
         return layout_model.describe_tree(self._tree, labels)
 
-    def set_layout(self, kind: str, notify: bool = True) -> bool:
+    def set_layout(self, kind: str, notify: bool = True,
+                   program_id: str = "") -> bool:
         """按模板名切换布局（返回是否有变化）。
 
-        `KIND_SINGLE`（「只看该程序」）特殊：用**当前焦点那个程序**，而不是主程序 ——
-        真机 2026-10-23 的建议："改为【只看该程序】即只看左侧高光对应的程序，
-        同时底下的那排标签去掉"。焦点拿不到时退回主程序。
+        `KIND_SINGLE`（「只看该程序」）特殊：显示的是**指定的那个程序**
+        （默认取窗格焦点，再退到主程序）—— 真机 2026-10-23 的需求：
+        "只看该程序就是只看左侧高光对应的程序，同时底下的那排标签去掉"。
+        `program_id` 由调用方（布局菜单）传左栏高亮的那一个。
         """
         program_ids = [program.id for program in self._programs_in_order()]
         chosen = self._primary_program_id()
         if kind == layout_model.KIND_SINGLE:
-            key = self.focused_program()
-            focused_id = self._key_to_program.get(key) if key else None
-            if focused_id in program_ids:
-                chosen = focused_id
+            candidate = program_id
+            if not candidate:
+                key = self.focused_program()
+                candidate = self._key_to_program.get(key) if key else ""
+            if candidate in program_ids:
+                chosen = candidate
         tree = layout_model.build_tree(kind, program_ids, chosen)
         return self._apply_tree(tree, kind=kind, notify=notify)
 
@@ -788,9 +792,15 @@ class BotTab(QWidget):
                 self._tree, program_ids, self._primary_program_id()
             )
         elif self._layout_kind is not None:
-            tree = layout_model.build_tree(
-                self._layout_kind, program_ids, self._primary_program_id()
-            )
+            #  「只看该程序」要记住上次看的是哪个程序（用当前焦点，没有就主程序）——
+            #  真机 2026-10-23："每个程序都会记忆上一次使用时的布局"。
+            anchor = self._primary_program_id()
+            if self._layout_kind == layout_model.KIND_SINGLE:
+                key = self.focused_program()
+                focus_id = self._key_to_program.get(key) if key else ""
+                if focus_id in program_ids:
+                    anchor = focus_id
+            tree = layout_model.build_tree(self._layout_kind, program_ids, anchor)
         else:
             tree = layout_model.build_default_tree(program_ids, self._primary_program_id())
         self._tree = tree
