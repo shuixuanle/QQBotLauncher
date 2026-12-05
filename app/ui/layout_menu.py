@@ -318,12 +318,18 @@ class LayoutMenuMixin:
         except (RuntimeError, AttributeError):
             current = ""
         if kind == current:
-            #  "单窗格"要例外：它指的是"一个窗格、显示当前焦点那个程序"，
-            #  所以切到同实例的另一个程序时，得**在同一个窗格里换程序**，
-            #  否则那个程序就永远看不到了（真机 2026-10-23 反馈 ✗）。
-            if current != layout_model.KIND_SINGLE:
+            #  ⚠️ 真机 2026-12-05（诊断脚本 [3] 证实）：这里原来直接 return ✗
+            #  → 模板一样时**连 anchor 都不换** ✗ → 点副程序后"当前程序"永远上不去 ✅
+            #  按确认的模型（到谁那儿谁抬到首位 ✅），模板相同也要按**新 anchor** 重排 ✅
+            #  （F3 的写入保护保证：这次重排不会把 kind/tree 写脏 ✅）
+            self._applying_program_layout = True
+            try:
+                tab.set_layout(kind, notify=False, program_id=program_id)
+                return True
+            except (RuntimeError, AttributeError, TypeError, ValueError):
                 return False
-            kind = layout_model.KIND_SINGLE      # 继续往下走，用新的焦点程序重排
+            finally:
+                self._applying_program_layout = False
         #  5.5 最后一块：切走之前，把**当前这套排版**存回上一个焦点程序名下 ✅
         #  否则"在 A 下改成左右分屏、切到 B、再切回 A"时 A 的排版会丢 ✗
         previous = self._last_focus_program.get(bot_id, "")

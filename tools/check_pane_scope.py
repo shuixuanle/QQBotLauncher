@@ -160,6 +160,12 @@ def main() -> int:
           "_single_layout_program(bot_id)" in _menu
           and "_nav_selected_program_key()" in _menu)
     #  F2（2026-12-05）：重建也以"当前焦点程序"为准，不再固定主程序 ✗
+    #  2026-12-05（诊断脚本证实）：kind 与当前相同也不能直接 return ✗ ——
+    #  否则"点副程序后当前程序永远上不去"✅ 必须用新 anchor 重排 ✅
+    _menu2 = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
+    check("  kind 相同也按新 anchor 重排（不再直接 return）",
+          "tab.set_layout(kind, notify=False, program_id=program_id)" in _menu2
+          and "if current != layout_model.KIND_SINGLE:" not in _menu2)
     #  2026-12-05：显式传入的 program_id 必须**优先**（大坑：之前被忽略 ✗ →
     #  标签页标题/上下分屏的首格都不是你点的那个程序 ✅）
     #  2026-12-05：换模板时必须清掉旧比例（否则旧尺寸套到新树上 → "间隔像写死的" ✗）
