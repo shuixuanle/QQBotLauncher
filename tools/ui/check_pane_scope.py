@@ -369,6 +369,22 @@ def main() -> int:
     check("  代码里不再用 findChildren（Qt 不保证顺序）",
           not any("findChildren(" in line for line in _code_lines))
 
+    print("\n[25] 右键不跳转 / 展示模式不污染正常偏好（真机 2026-12-05）")
+    _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
+    check("  PaneWidget 只在左键时发 activated（右键不跳转）",
+          "if event.button() == Qt.MouseButton.LeftButton:" in _pw
+          and "self.activated.emit(self.current_key())" in _pw)
+    _mw = (ROOT / "app" / "ui" / "main_window.py").read_text(encoding="utf-8")
+    _prog = (ROOT / "app" / "ui" / "program_widget.py").read_text(encoding="utf-8")
+    check("  QSettings 支持 profile 后缀（settings_app_name）",
+          "def settings_app_name() -> str:" in _mw
+          and "QQBOT_SETTINGS_PROFILE" in _mw)
+    check("  日志字号偏好也跟随 profile",
+          "QQBOT_SETTINGS_PROFILE" in _prog)
+    _main = (ROOT / "main.py").read_text(encoding="utf-8")
+    check("  main.py 有 --demo（独立命名空间）",
+          "QQBOT_SETTINGS_PROFILE" in _main and '"--demo"' in _main)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

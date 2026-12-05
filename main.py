@@ -14,6 +14,7 @@
     python main.py --config D:\\x.json    # 指定配置文件
     python main.py --theme dark          # 临时用深色界面（不写入偏好）
     python main.py --log-font-size 13    # 本次启动的日志字号（不写入偏好）
+    python main.py --demo                # 展示模式：偏好写进独立命名空间（不碰你自己的 ✅）
     python main.py --theme light --palette   # 强制浅色，并改用自己的调色板
     python main.py --doctor              # 体检：导入所有模块、检查未定义名字，然后退出
     python main.py --nav-debug           # 开启左侧列表时序诊断（写 nav_debug.log）
@@ -200,6 +201,11 @@ def parse_args(argv: Sequence[str]) -> StartupArgs:
             continue
         if item.startswith("--theme=") or item.startswith("--appearance="):
             theme = theme_tokens.normalize_mode(item.split("=", 1)[1])
+            index += 1
+            continue
+        if item == "--demo":
+            #  展示模式：偏好用独立的 QSettings 命名空间 ✅（不会覆盖正常配置的记忆 ✗）
+            os.environ["QQBOT_SETTINGS_PROFILE"] = "demo"
             index += 1
             continue
         if item == "--log-font-size":

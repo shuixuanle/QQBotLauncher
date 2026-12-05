@@ -205,7 +205,12 @@ def _log_font_settings():
     try:
         from PyQt6.QtCore import QSettings
         from app.ui import theme as theme_tokens
-        return QSettings(theme_tokens.ORG_NAME, theme_tokens.APP_NAME)
+        import os
+        #  与主窗口保持一致：展示模式用独立的偏好命名空间 ✅
+        profile = (os.environ.get("QQBOT_SETTINGS_PROFILE") or "").strip()
+        app_name = ("{}「{}」".format(theme_tokens.APP_NAME, profile)
+                    if profile else theme_tokens.APP_NAME)
+        return QSettings(theme_tokens.ORG_NAME, app_name)
     except (ImportError, AttributeError, TypeError):
         return None
 

@@ -148,6 +148,17 @@ from app.version import code_timestamp as _code_timestamp  # noqa: E402
 from app.version import version_text as _version_text  # noqa: E402
 
 APP_TITLE = "{} {}".format(APP_NAME, _version_text())
+
+
+def settings_app_name() -> str:
+    """QSettings 用的应用名（带可选 profile 后缀 ✅）。
+
+    真机 2026-12-05：展示模式的假 bot 覆盖了正常配置的记忆 ✗ →
+    设了 `QQBOT_SETTINGS_PROFILE=demo` 时用 `应用名「demo」`，两套偏好互不干扰 ✅
+    """
+    import os
+    profile = (os.environ.get("QQBOT_SETTINGS_PROFILE") or "").strip()
+    return "{}「{}」".format(APP_NAME, profile) if profile else APP_NAME
 from app.ui.settings_keys import (  # noqa: E402,F401
     SETTINGS_GEOMETRY,
     SETTINGS_WINDOW_STATE,
@@ -406,7 +417,9 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
         self.resize(1180, 760)
         self.setMinimumSize(760, 520)
 
-        self._settings = QSettings(ORG_NAME, APP_NAME)
+        #  真机 2026-12-05：展示模式的假 bot 覆盖了正常配置的记忆 ✗
+        #  → 允许用环境变量 QQBOT_SETTINGS_PROFILE 建一份**独立**的偏好 ✅
+        self._settings = QSettings(ORG_NAME, settings_app_name())
 
         # ---- 配置 ----
         if config is not None:

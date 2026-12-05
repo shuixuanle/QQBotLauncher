@@ -46,7 +46,7 @@ echo Using: %PY%
 echo Starting DEMO mode with docs\demo\bots_config.demo.json
 rem  Default log font 13pt (the screenshots look better than 10pt);
 rem  pass --log-font-size 16 on the command line to override it.
-start "" "%PY%" "main.py" --config "docs\demo\bots_config.demo.json" --log-font-size 13 %*
+start "" "%PY%" "main.py" --config "docs\demo\bots_config.demo.json" --log-font-size 13 --demo %*
 exit /b 0
 
 rem ------------------------------------------------------------

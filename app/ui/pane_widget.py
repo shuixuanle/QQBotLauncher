@@ -623,8 +623,16 @@ class PaneWidget(QWidget):
         return super().eventFilter(obj, event)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 (Qt 命名)
-        """点击窗格空白处也算聚焦。"""
-        self.activated.emit(self.current_key())
+        """点击窗格空白处也算聚焦 —— **仅左键** ✅
+
+        真机 2026-12-05：右键也会发 activated ✗ →
+          ① 右键非当前窗格会"跳转"到它 ✗
+          ② 跳转会触发按程序重排 → 重建视图 → 冒出来的右键菜单落在已销毁的控件上 ✗
+             （所以"分屏时右键唤不出菜单" ✅）
+        改成只在左键时发 ✅
+        """
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.activated.emit(self.current_key())
         super().mousePressEvent(event)
 
     # ------------------------------------------------------------------
