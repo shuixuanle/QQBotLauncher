@@ -75,6 +75,18 @@ def main() -> int:
             settings.remove(text)
         changed += 1
 
+    #  3) 连**空分组**一起清（QSettings 删值不会删分组 ✗ → 注册表里留一堆空键 ✅）
+    for key in list(settings.allKeys()):
+        text = str(key)
+        if text.startswith("pane/" + DEMO_PREFIX):
+            group = text.split("/", 2)[:2]      # pane/<demo_bot_1>
+            group_key = "/".join(group)
+            if apply_changes:
+                settings.remove(group_key)      # 删整组 ✅（含可能残留的子键 ✅）
+            print("  [删组] {}".format(group_key))
+            changed += 1
+            break
+
     if apply_changes:
         settings.sync()
 
