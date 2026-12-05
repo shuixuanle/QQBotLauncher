@@ -317,20 +317,18 @@ class LayoutMenuMixin:
 
         self._applying_program_layout = True
         try:
-            #  5.5：只要有这个程序的树就按树恢复（能保住"拖过比例 / 自定义拆法"）；
-            #  没有树才退回按 kind 模板重建 ✅
-            tree = None
-            try:
+            #  ⚠️ 真机 2026-12-05 回归：这里一度改成"只要有 tree 就按树恢复" ✗，
+            #  结果**旧版本遗留的过期树**（「单窗格」时代存的）盖过了模板 ——
+            #  点副程序时整块被合并成 1 个窗格、只显示主程序 ✅
+            #  所以树只在 kind == custom 时才用（custom 的树才代表用户当前的自定义排版 ✅）
+            if kind == layout_model.KIND_CUSTOM:
                 tree = layout_model.tree_from_json(self._settings.value(
                     layout_model.settings_program_tree_key(bot_id, program_id), ""))
-            except (TypeError, ValueError):
-                tree = None
-            if tree is not None:
-                tab.apply_layout_tree(tree, notify=False)
-            elif kind == layout_model.KIND_CUSTOM:
+                if tree is not None:
+                    tab.apply_layout_tree(tree, notify=False)
+                    return True
                 return False
-            else:
-                tab.set_layout(kind, notify=False, program_id=program_id)
+            tab.set_layout(kind, notify=False, program_id=program_id)
             return True
         except (RuntimeError, AttributeError, TypeError, ValueError):
             return False
