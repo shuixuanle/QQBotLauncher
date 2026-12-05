@@ -134,6 +134,15 @@ def main() -> int:
     check("  resizeEvent 仍然会重算（内容变了也能跟上）",
           "self._apply_window_min_width()" in src)
 
+    print("\n[8] 各程序平级：左栏不再用 ★ 标 primary（真机 2026-12-05 选 A）")
+    _nav = (ROOT / "app" / "ui" / "nav_panel.py").read_text(encoding="utf-8")
+    check("  左栏文字里不再画 ★",
+          'marker = "★ ' not in _nav)
+    check("  左栏顺序 = 配置顺序（不再把 primary 提前）",
+          "return list(status.program_names.keys())" in _nav)
+    check("  tooltip 不再分「主程序/副程序」等级",
+          "与同实例的其它程序同级" in _nav)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

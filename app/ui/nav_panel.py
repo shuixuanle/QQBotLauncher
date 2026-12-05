@@ -330,11 +330,12 @@ class NavPanelMixin:
             return False
 
     def _nav_program_keys(self, status: BotStatus) -> List[str]:
-        """左侧程序节点顺序：★主程序在最前，其余按配置顺序。"""
-        keys = list(status.program_names.keys())
-        primary = [key for key in keys if status.roles.get(key) == ROLE_PRIMARY]
-        rest = [key for key in keys if key not in primary]
-        return primary + rest
+        """左侧程序节点顺序 = **用户排的顺序**（配置顺序，可上移/下移）。
+
+        A（真机 2026-12-05）：同一实例内各程序等级一致 ✅ —— 不再把 primary 提到最前 ✗，
+        也不再用 ★ 标它 ✅
+        """
+        return list(status.program_names.keys())
 
     def _nav_bot_text(self, status: BotStatus) -> str:
         """机器人节点文字，例如 "▌ ● ATRI ［2/3］"（▌ 表示窗口已打开）。"""
@@ -349,24 +350,25 @@ class NavPanelMixin:
     def _nav_program_text(
         self, status: BotStatus, key: str, focused: Optional[bool] = None
     ) -> str:
-        """程序节点文字，例如 "▸ ★ 主程序 · 运行中"（▸ 表示当前正在显示的程序）。
+        """程序节点文字，例如 "▸ ATRI 主程序 · 运行中"（▸ 表示当前正在显示的程序）。
 
         focused 为 None 时按"全局唯一 ▸"规则现算（整个左栏只会有一行带 ▸）。
         """
         name = status.program_names.get(key, key)
         state = status.program_states.get(key, "")
         state_text = BOT_STATUS_TEXTS.get(state, "未运行")
-        marker = "★ " if status.roles.get(key) == ROLE_PRIMARY else ""
         if focused is None:
             focused = bool(self._nav_focus_marker_key()) and key == self._nav_focus_marker_key()
-        return "{}{}{} · {}".format(nav_program_prefix(focused), marker, name, state_text)
+        return "{}{} · {}".format(nav_program_prefix(focused), name, state_text)
 
     def _nav_program_tooltip(self, status: BotStatus, key: str) -> str:
         """程序条目提示：状态 + 角色 + 哪个窗口正在看它。"""
         program = self._programs_of_bot(status.bot_id).get(key)
         lines = [
             format_program_status_line(status, key),
-            "角色：{}".format("主程序" if status.roles.get(key) == ROLE_PRIMARY else "副程序"),
+            #  A：不再用"主程序/副程序"区分等级 ✅；primary 只表示"打开窗口时先看它" ✅
+            ("打开窗口时默认先显示这个" if status.roles.get(key) == ROLE_PRIMARY
+             else "与同实例的其它程序同级"),
         ]
         if program is not None and program.command.strip():
             lines.append("命令：{}".format(program.command.strip()))

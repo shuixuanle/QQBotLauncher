@@ -427,13 +427,25 @@ class BotTab(QWidget):
         return self._apply_tree(tree, kind=kind, notify=notify,
                                 anchor_program=chosen)
 
-    def apply_layout_tree(self, node: Optional[PaneNode], notify: bool = True) -> bool:
-        """直接套一棵布局树（custom 布局），会先与程序列表对账。"""
+    def apply_layout_tree(self, node: Optional[PaneNode], notify: bool = True,
+                          anchor_program: str = "") -> bool:
+        """直接套一棵布局树（custom 布局），会先与程序列表对账。
+
+        C3（真机 2026-12-05）：合并成标签页时，**当前标签**要落在 `anchor_program`
+        （通常是用户点中的那个程序）✗ —— 之前会停在树里第一个（往往是 ATRI 主程序）✅
+        """
         program_ids = [program.id for program in self._programs_in_order()]
         tree, report = layout_model.reconcile(node, program_ids, self._primary_program_id())
         for reason in report.get("reset", []):
             self.append_all("[布局] {}\n".format(reason))
-        return self._apply_tree(tree, kind=layout_model.layout_kind_of(tree), notify=notify)
+        target = anchor_program or self._program_of_key(self._focused_key)
+        if target:
+            for pane in tree.panes():
+                if target in pane.programs:
+                    pane.current = target
+                    break
+        return self._apply_tree(tree, kind=layout_model.layout_kind_of(tree),
+                                notify=notify, anchor_program=target)
 
     def reset_layout(self) -> bool:
         """恢复默认布局。"""
@@ -1141,10 +1153,13 @@ class BotTab(QWidget):
             self.layoutChanged.emit(self.layout_kind())
 
     def _sorted_programs(self) -> List[Program]:
-        """主程序排最前，其余保持配置顺序。"""
-        programs = list(self.bot.programs)
-        programs.sort(key=lambda item: 0 if item.role == ROLE_PRIMARY else 1)
-        return programs
+        """程序顺序 = **用户排的顺序**（配置里的顺序，左栏可上移/下移）。
+
+        C1（真机 2026-12-05）：原来"主程序排最前" ✗ —— 按用户确认的模型
+        （同一实例内各程序**等级一致**，谁上谁下由用户调整 ✅），这里不再按
+        role 重排；primary 只用于"打开窗口时默认聚焦谁" ✅
+        """
+        return list(self.bot.programs)
 
     # ------------------------------------------------------------------
     # 窗格集合

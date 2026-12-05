@@ -146,7 +146,7 @@ def programs_summary(status: BotStatus, use_newline: bool = False, limit: int = 
         is_primary = status.roles.get(key) == ROLE_PRIMARY
         state = status.program_states.get(key, "")
         state_text = BOT_STATUS_TEXTS.get(state, "未运行")
-        prefix = "★" if is_primary else ""
+        prefix = ""        # A（2026-12-05）：不再用 ★ 标 primary ✅
         items.append("{}{}({})".format(prefix, name, state_text))
 
     if len(items) > limit:

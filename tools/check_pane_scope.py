@@ -324,7 +324,7 @@ def main() -> int:
           "_single_anchor" not in (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8"))
     check("  树只在 kind == custom 时使用（过期树不能盖过模板）",
           "if kind == layout_model.KIND_CUSTOM:" in _menu
-          and "if tree is not None:\n                    tab.apply_layout_tree(tree, notify=False)" in _menu)
+          and "tab.apply_layout_tree(tree, notify=False," in _menu)
 
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0

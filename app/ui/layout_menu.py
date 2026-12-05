@@ -325,7 +325,8 @@ class LayoutMenuMixin:
                 tree = layout_model.tree_from_json(self._settings.value(
                     layout_model.settings_program_tree_key(bot_id, program_id), ""))
                 if tree is not None:
-                    tab.apply_layout_tree(tree, notify=False)
+                    tab.apply_layout_tree(tree, notify=False,
+                                          anchor_program=program_id)
                     return True
                 return False
             tab.set_layout(kind, notify=False, program_id=program_id)
