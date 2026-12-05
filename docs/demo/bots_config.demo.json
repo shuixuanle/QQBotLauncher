@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "shell": "cmd.exe",
+  "start_interval": 0.8,
+  "stop_timeout": 6.0,
+  "log_max_lines": 2000,
+  "bots": [
+    {
+      "id": "demo_bot_1",
+      "name": "演示机器人 A",
+      "qq": "",
+      "working_dir": ".",
+      "enabled": true,
+      "auto_start": false,
+      "description": "展示用：三个程序各打一种日志（彩色转述 / 进度条 / 混合），不连 QQ、不建数据库。",
+      "programs": [
+        {
+          "id": "demo_chat",
+          "name": "聊天日志",
+          "role": "primary",
+          "cwd": ".",
+          "command": "python",
+          "env": {
+            "PYTHONIOENCODING": "utf-8",
+            "PYTHONUTF8": "1",
+            "PYTHONUNBUFFERED": "1"
+          },
+          "delay": 0.0,
+          "auto_latest_jar": false,
+          "args": ["docs/demo/demo_log.py", "chat"],
+          "enabled": true,
+          "description": "带 ANSI 颜色的 INFO / WARN / ERROR 行，展示颜色还原。",
+          "via_shell": false
+        },
+        {
+          "id": "demo_progress",
+          "name": "进度条演示",
+          "role": "secondary",
+          "cwd": ".",
+          "command": "python",
+          "env": {
+            "PYTHONIOENCODING": "utf-8",
+            "PYTHONUTF8": "1",
+            "PYTHONUNBUFFERED": "1"
+          },
+          "delay": 1.0,
+          "auto_latest_jar": false,
+          "args": ["docs/demo/demo_log.py", "progress"],
+          "enabled": true,
+          "description": "用回车原地刷新的进度条，展示不刷屏。",
+          "via_shell": false
+        },
+        {
+          "id": "demo_mixed",
+          "name": "混合日志",
+          "role": "secondary",
+          "cwd": ".",
+          "command": "python",
+          "env": {
+            "PYTHONIOENCODING": "utf-8",
+            "PYTHONUTF8": "1",
+            "PYTHONUNBUFFERED": "1"
+          },
+          "delay": 2.0,
+          "auto_latest_jar": false,
+          "args": ["docs/demo/demo_log.py", "mixed"],
+          "enabled": true,
+          "description": "彩色加警告加错误混排，一张图里能看到几种颜色。",
+          "via_shell": false
+        }
+      ]
+    },
+    {
+      "id": "demo_bot_2",
+      "name": "演示机器人 B",
+      "qq": "",
+      "working_dir": ".",
+      "enabled": true,
+      "auto_start": false,
+      "description": "只有一个程序，展示单程序实例的排版。",
+      "programs": [
+        {
+          "id": "demo_single",
+          "name": "单独一个程序",
+          "role": "primary",
+          "cwd": ".",
+          "command": "python",
+          "env": {
+            "PYTHONIOENCODING": "utf-8",
+            "PYTHONUTF8": "1",
+            "PYTHONUNBUFFERED": "1"
+          },
+          "delay": 0.0,
+          "auto_latest_jar": false,
+          "args": ["docs/demo/demo_log.py", "chat"],
+          "enabled": true,
+          "description": "单程序实例，用来截没有标签栏的样子。",
+          "via_shell": false
+        }
+      ]
+    }
+  ]
+}

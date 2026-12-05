@@ -1320,13 +1320,15 @@ QQBot启动管理器/
 │   ├── admin.manifest           # 提权清单（requireAdministrator）
 │   └── version_info.txt         # exe 文件属性用的版本信息（由 build_exe.py 从 VERSION 生成）
 ├── docs/
-│   └── screenshots/             # README 用的界面截图（浅色 / 深色，作者本机实拍）
+│   ├── screenshots/             # README 用的界面截图（浅色 / 深色，作者本机实拍）
+│   └── demo/                    # 展示模式：假 bot + 彩色日志脚本 + 四张图的拍摄指南
 │   （作者本机还有 _local/ 放私人笔记，整个目录不进仓库 —— 你那边不会看到）
 ├── scripts/
 │   └── README.md                # 提权启动脚本放哪 / 怎么写（作者本机那份脚本不进仓库）
 ├── 启动（普通模式）.bat          # 双击即用（普通权限）
 ├── 启动（管理员模式）.bat        # 双击即用（启动时弹一次 UAC）
 ├── 启动（exe·临时目录修复）.bat  # exe 报"无法创建临时目录"时用它
+├── 启动（展示模式）.bat          # 截图专用：用 docs/demo 的假 bot 起管理器（不动你的配置）
 ├── 启动管理器（普通 / 管理员）.pyw  # pythonw 启动，屏幕上零控制台
 ├── 启动方式说明.md              # 各种启动方式对比 / 打包 exe / 安全警报 / 常见坑
 ├── CONTRIBUTING.md              # 贡献指南（Issue 模板 / PR 流程 / 自检命令 / 代码约定）
