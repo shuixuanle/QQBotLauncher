@@ -394,6 +394,15 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
         super().__init__(parent)
 
         self.setWindowTitle("{} - {}".format(APP_TITLE, Path(DEFAULT_CONFIG_PATH).parent.name))
+        #  启动就在状态栏打出"加载的是哪份代码"（真机 2026-12-05：旧进程没退时
+        #  界面行为像旧版 ✗ → 这行能立刻分辨 ✅）
+        try:
+            self._code_stamp = _code_timestamp()
+            QTimer.singleShot(0, lambda: self.statusBar().showMessage(
+                "已加载代码：{}　（版本 {}；改了代码要**完全退出**再启动 ✅）".format(
+                    self._code_stamp, _version_text()), 12000))
+        except (RuntimeError, AttributeError):
+            self._code_stamp = ""
         self.resize(1180, 760)
         self.setMinimumSize(760, 520)
 
