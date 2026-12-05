@@ -434,6 +434,11 @@ class BotTab(QWidget):
                 if chosen in pane.programs:
                     pane.current = chosen
                     break
+        #  真机 2026-12-05："上下分屏时中间空太多，间隔像是写死的" ✗ ——
+        #  因为 `_pane_sizes` 是按**节点路径**存的，换模板后路径往往还是那一个 ✗
+        #  → 旧比例被套到新树上，看着就像固定间隔 ✅
+        #  换模板 = 重新分配：先把旧比例清掉，让 splitter 自己均分 ✅
+        self._pane_sizes = {}
         return self._apply_tree(tree, kind=kind, notify=notify,
                                 anchor_program=chosen)
 

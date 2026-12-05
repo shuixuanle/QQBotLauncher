@@ -162,6 +162,9 @@ def main() -> int:
     #  F2（2026-12-05）：重建也以"当前焦点程序"为准，不再固定主程序 ✗
     #  2026-12-05：显式传入的 program_id 必须**优先**（大坑：之前被忽略 ✗ →
     #  标签页标题/上下分屏的首格都不是你点的那个程序 ✅）
+    #  2026-12-05：换模板时必须清掉旧比例（否则旧尺寸套到新树上 → "间隔像写死的" ✗）
+    check("  换模板时清掉旧比例（改用均分）",
+          "self._pane_sizes = {}" in _tab)
     check("  显式 program_id 优先（不再被忽略）",
           "if program_id and program_id in program_ids:" in _tab
           and 'chosen = program_id' in _tab)
