@@ -22,6 +22,7 @@
 用法：
     python tools\\build_exe.py              # 前置检查 + 打包 + 生成发布副本/哈希
     python tools\\build_exe.py --check      # 只做前置检查
+    python tools\\build_exe.py --clean-dist # 打包前先清空 dist\\（清掉旧版本的副本）
     python tools\\build_exe.py --one        # 只打包普通模式
     python tools\\build_exe.py --admin      # 只打包管理员模式
 """
@@ -196,6 +197,37 @@ def write_version_info(version: str) -> Path:
     """把版本信息文件写到 build/version_info.txt（两个 spec 都会引用它）。"""
     VERSION_INFO.write_text(version_info_source(version), encoding="utf-8")
     return VERSION_INFO
+
+
+def clean_dist(dry_run: bool = False) -> int:
+    """清空 dist\\（`--clean-dist` 用）。
+
+    为什么要它：发布副本是"英文名 + 版本号"✅，上一版的
+    `QQBotLauncher-v1.0.1.exe` / `-admin` 会一直留在 dist\\ 里 ✗ ——
+    容易传错版本，也不方便一眼看出"这次产出了什么" ✅
+    """
+    if not DIST_DIR.exists():
+        print("  dist\\ 不存在，无需清理")
+        return 0
+    removed = 0
+    total = 0
+    for item in sorted(DIST_DIR.iterdir()):
+        if dry_run:
+            print("  （演练）会删除：{}".format(item.name))
+            continue
+        try:
+            if item.is_dir():
+                shutil.rmtree(str(item))
+            else:
+                item.unlink()
+            removed += 1
+        except OSError as exc:
+            print("  ✗ 删不掉 {}：{}".format(item.name, exc))
+            continue
+        total += 1
+    if not dry_run:
+        print("  已清空 dist\\（删除 {} 项）".format(total))
+    return removed
 
 
 def sha256_of(path: Path) -> str:
@@ -393,6 +425,9 @@ def main() -> int:
     if not version:
         print("\n读不到 VERSION，停止打包。")
         return 1
+    if "--clean-dist" in args:
+        print("\n[2.4] 清空 dist\\（--clean-dist）")
+        clean_dist()
     info_path = write_version_info(version)
     print("\n[2.5] 已生成版本信息：{}（版本 {}）".format(info_path.name, version))
 
