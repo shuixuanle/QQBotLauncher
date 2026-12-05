@@ -47,7 +47,7 @@ rem 这里放真正要跑的命令
 启动脚本按这个顺序找编译产物目录：
 
 1. **`scripts\hydrant_dir.txt`** —— 里面就一行路径，例如
-   `D:\BOTBENTI\xiaofangshuan\OsuQqBotForNewbieGroup\Bleatingsheep.NewHydrant.Bot\bin\Debug\net10.0`
+   `<bot目录>\...\Bleatingsheep.NewHydrant.Bot\bin\Debug\net10.0`
    （可以写目录，也可以写 `.dll` / `.exe` 的完整路径；带引号、末尾多空格都能认）
 2. 环境变量 `QQBOT_HYDRANT_DIR`（管理器里给该程序加一条环境变量即可）
 3. 从脚本所在目录往上 5 层找 `<上级>\*.Bot*\bin\Debug\net*`
@@ -58,7 +58,7 @@ rem 这里放真正要跑的命令
 >
 > **第二行（可选）= 启动命令**，想加参数时用，例如：
 > ```text
-> D:\BOTBENTI\...\Bleatingsheep.NewHydrant.Bot\bin\Debug\net10.0
+> <bot根目录>\...\Bleatingsheep.NewHydrant.Bot\bin\Debug\net10.0
 > dotnet Bleatingsheep.NewHydrant.Bot.dll --urls http://localhost:5000
 > ```
 > 不写第二行时的默认顺序：**先 `dotnet <bot>.dll`**（.NET 项目常常没有 .exe，

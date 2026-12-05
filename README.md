@@ -1412,7 +1412,7 @@ main.py ──> app.ui.main_window ──> app.ui.bot_tab ──> app.ui.program
    崩溃时另外附上命令行运行 `python main.py` 的输出；
 5. **配置**：贴 `bots_config.json` 里相关的那一段。
 
-> ⚠️ **记得脱敏**：`bots_config.json` 里有你的**本机绝对路径**（如 `D:\BOTBENTI\...`），
+> ⚠️ **记得脱敏**：`bots_config.json` 里有你的**本机绝对路径**（如 `<bot根目录>\...`），
 > 日志里也可能出现 QQ 号、token、内网地址。贴之前把这些替换成 `***` 或 `<路径>`。
 > 路径本身不影响定位问题 —— 只说"我的 bot 在 D 盘某个目录"就够。
 

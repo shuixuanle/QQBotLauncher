@@ -78,7 +78,7 @@ UNDO_LIMIT = 30
 #: 真机日志片段（ATRI 主程序那条），用来在真实语境里看颜色
 REAL_LOGS = (
     "\x1b[32;20m10-02 13:22:52 [INFO] atri-bot.PluginLoader | 插件已加载: group_manager v1.0.0\x1b[0m",
-    "\x1b[38;20m10-02 13:22:53 [DEBUG] atri-bot.whitelist | 群相关事件:{'self_id': 3835346614}\x1b[0m",
+    "\x1b[38;20m10-02 13:22:53 [DEBUG] atri-bot.whitelist | 群相关事件:{'self_id': 123456789}\x1b[0m",
     "\x1b[33m10-02 13:22:54 [WARNING] atri-bot.ChatManager | 上下文接近上限，准备归档\x1b[0m",
     "\x1b[31m10-02 13:22:55 [ERROR] atri-bot.OneBotAdapter | 连接被拒绝: 127.0.0.1:8888\x1b[0m",
     "10-02 13:22:56 [INFO] atri-bot.Bot | 管理面板已就绪: http://127.0.0.1:5125/admin/",

@@ -4,13 +4,14 @@
 只读。用法：
     python _theme_dump.py
 """
+from pathlib import Path
 
 import sys
 
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication, QLabel, QPlainTextEdit
 
-sys.path.insert(0, r"C:\Users\Strix\Desktop\conformity\dsh以及通过这个制作的程序\QQBot启动管理器")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from app.config import BotConfig  # noqa: E402
 from app.ui import theme as theme_tokens  # noqa: E402

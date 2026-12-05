@@ -330,7 +330,7 @@ def preflight() -> None:
 
     print("\n[3] 隐私检查：**不许把作者本机的东西打进 exe**")
     #  真机事故（2026-10-06）：spec 里原来写的是整目录 (PROJECT_ROOT/"scripts", "scripts")，
-    #  于是作者本机专用的 scripts\hydrant_dir.txt（里面是 D:\BOTBENTI\... 这种个人路径）
+    #  于是作者本机专用的 scripts\hydrant_dir.txt（里面是 <bot根目录>\... 这种个人路径）
     #  和 start_hydrant.bat 一起被打进了 exe —— 别人下载到的包里带着作者的本机路径。
     for spec in (SPEC_NORMAL, SPEC_ADMIN):
         if not spec.exists():

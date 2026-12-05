@@ -19,7 +19,7 @@
 用法：
     python tools\\find_hydrant.py            # 只找并打印
     python tools\\find_hydrant.py --write    # 找到唯一一个就写进 scripts\\hydrant_dir.txt
-    python tools\\find_hydrant.py --root D:\\BOTBENTI   # 只在指定目录里找（可重复）
+    python tools\\find_hydrant.py --root <bot根目录>   # 只在指定目录里找（可重复）
 """
 
 import sys
@@ -164,7 +164,7 @@ def main() -> int:
         log("没有找到。请确认：")
         log("  1) 那个 .NET 项目是不是已经编译过（需要 bin\\Debug\\net*\\*.dll）；")
         log("  2) 或者直接告诉我它的完整路径，我帮你写进 scripts\\hydrant_dir.txt；")
-        log("  3) 也可以换个范围再找：python tools\\find_hydrant.py --root D:\\BOTBENTI")
+        log("  3) 也可以换个范围再找：python tools\\find_hydrant.py --root <bot根目录>")
         return 1
 
     log("找到 {} 个候选：".format(len(unique)))

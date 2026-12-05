@@ -35,7 +35,7 @@ python -c "from PyQt6.QtCore import QT_VERSION_STR; print('PyQt6 Qt', QT_VERSION
 
 | 内容 | 例子 | 替换成 |
 | --- | --- | --- |
-| 本机绝对路径 | `D:\BOTBENTI\yumubot` | `<bot目录>` |
+| 本机绝对路径 | `<bot目录>` | `<bot目录>` |
 | QQ 号 / 群号 | `123456789` | `<QQ号>` |
 | token / 密码 / API key | `ghp_xxx` | `<token>` |
 | 内网地址 | `192.168.1.10:8080` | `<内网地址>` |

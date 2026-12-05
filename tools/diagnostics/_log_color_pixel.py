@@ -7,9 +7,9 @@
 用法（在有 PyQt6 的机器上运行）：
     python tools\\diagnostics\\_log_color_pixel.py
 """
+from pathlib import Path
 
 import sys
-from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
