@@ -101,6 +101,11 @@ exe = EXE(  # noqa: F821
     upx_exclude=[],
     runtime_tmpdir=None,
     console=False,          # 无控制台：双击只出界面
+    # 文件属性（右键 → 属性 → 详细信息里的"文件版本 / 产品版本"）。
+    # 由 tools\build_exe.py 从 VERSION 生成；直接用 pyinstaller 跑时如果文件不在就跳过。
+    version=str(PROJECT_ROOT / "build" / "version_info.txt")
+    if (PROJECT_ROOT / "build" / "version_info.txt").exists()
+    else None,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

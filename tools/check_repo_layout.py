@@ -35,8 +35,10 @@ README = ROOT / "README.md"
 ALLOWED_ROOT = {
     ".gitignore",
     "README.md",
+    "CHANGELOG.md",
     "CONTRIBUTING.md",
     "LICENSE",
+    "VERSION",
     "requirements.txt",
     "main.py",
     "launcher.py",
@@ -240,11 +242,56 @@ def check_readme_tree() -> None:
     check("结构图里的 {} 个文件名都能找到".format(len(names)), not missing, str(missing))
 
 
+def version_text_of(path: Path, pattern: str) -> str:
+    """从文件里抠出版本号（抠不到返回空串）。"""
+    if not path.exists():
+        return ""
+    match = re.search(pattern, path.read_text(encoding="utf-8"))
+    return match.group(1) if match else ""
+
+
+def check_version() -> None:
+    """版本号必须处处一致（真机 2026-12-05：v1.0.1 发布时加的三处一致性断言）。
+
+    版本号散落在 4 个地方（`VERSION` / `app/version.py` / `build/version_info.txt` /
+    `CHANGELOG.md`），只要有一处忘了改，用户就会看到"窗口写 1.0.1、exe 属性写 1.0.0"这种
+    怪现象 ✗。这条检查就是逼自己改全。
+    """
+    print("\n[6] 版本号处处一致")
+    root_version = version_text_of(ROOT / "VERSION", r"(?m)^\s*(\d+\.\d+\.\d+)\s*$")
+    check("VERSION 存在且是 x.y.z", bool(root_version), root_version or "读不到")
+    if not root_version:
+        return
+
+    py_version = version_text_of(ROOT / "app" / "version.py",
+                                 r'(?m)^__version__\s*=\s*"([^"]+)"')
+    check("app/version.py 的 __version__ 与 VERSION 一致",
+          py_version == root_version, "{} vs {}".format(py_version, root_version))
+
+    info_path = ROOT / "build" / "version_info.txt"
+    if info_path.exists():
+        info_version = version_text_of(info_path, r"FileVersion',\s*'([^']+)'")
+        check("build/version_info.txt 与 VERSION 一致（打包时自动生成）",
+              info_version == root_version,
+              "{} vs {}".format(info_version or "读不到", root_version))
+    else:
+        print("     （build/version_info.txt 还没生成：跑一次 tools\\build_exe.py 会出现）")
+
+    changelog = ROOT / "CHANGELOG.md"
+    if changelog.exists():
+        top = version_text_of(changelog, r"(?m)^##\s*\[?(\d+\.\d+\.\d+)\]?")
+        check("CHANGELOG.md 最新一节就是当前版本", top == root_version,
+              "{} vs {}".format(top or "读不到", root_version))
+    else:
+        check("CHANGELOG.md 存在", False)
+
+
 def main() -> int:
     check_root()
     check_tools()
     check_ignored()
     check_readme_tree()
+    check_version()
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

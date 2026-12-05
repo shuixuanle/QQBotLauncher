@@ -143,6 +143,10 @@ from app.ui import theme as theme_tokens  # noqa: E402
 
 ORG_NAME = "QQBotLauncher"
 APP_NAME = "QQBot启动管理器"
+#  版本号（唯一来源在仓库根 VERSION；见 app/version.py 的说明）
+from app.version import version_text as _version_text  # noqa: E402
+
+APP_TITLE = "{} {}".format(APP_NAME, _version_text())
 from app.ui.settings_keys import (  # noqa: E402,F401
     SETTINGS_GEOMETRY,
     SETTINGS_WINDOW_STATE,
@@ -388,7 +392,7 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
     ) -> None:
         super().__init__(parent)
 
-        self.setWindowTitle("{} - {}".format(APP_NAME, Path(DEFAULT_CONFIG_PATH).parent.name))
+        self.setWindowTitle("{} - {}".format(APP_TITLE, Path(DEFAULT_CONFIG_PATH).parent.name))
         self.resize(1180, 760)
         self.setMinimumSize(760, 520)
 
@@ -2006,12 +2010,12 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
         if status is not None:
             self.setWindowTitle(
                 "{} - {}　运行中 {} 个程序".format(
-                    APP_NAME, status.name, self.manager.running_count
+                    APP_TITLE, status.name, self.manager.running_count
                 )
             )
         else:
             self.setWindowTitle(
-                "{} - 已打开 {} 个窗口".format(APP_NAME, len(self._tabs))
+                "{} - 已打开 {} 个窗口".format(APP_TITLE, len(self._tabs))
             )
 
     def _sync_manager_log_flag(self) -> None:

@@ -1274,6 +1274,7 @@ QQBot启动管理器/
 │                                #   --nav-debug / --doctor / --selftest
 ├── app/
 │   ├── __init__.py
+│   ├── version.py               # 版本号（与仓库根 VERSION 一致，窗口标题/exe 属性共用）
 │   ├── config.py                # 配置模型与 bots_config.json 读写（原子写、损坏备份、
 │   │                            #   [LATEST_JAR] 占位符、via_shell、引号感知的命令行拆分）
 │   ├── layout.py                # 分屏布局模型：PaneNode 树、6 种模板、程序对账、JSON 互转
@@ -1307,8 +1308,13 @@ QQBot启动管理器/
 │   ├── _theme_probe.py          # 检查器公用：把 theme.py 里不依赖 Qt 的部分抠出来跑
 │   ├── check_definition_order.py # 真·导入测试 + 「先用后定义」检查（见 CONTRIBUTING.md）
 │   ├── md_anchor.py             # GitHub 标题锚点算法（README 目录生成与校验共用一份）
-│   ├── build_exe.py             # 一键打包两个 exe（普通版 + 管理员版）
+│   ├── build_exe.py             # 一键打包：两个 exe + 英文名副本 + SHA256SUMS.txt
 │   └── diagnostics/             # 只读诊断脚本 + README（颜色 dump / 主题自检 / 像素取色）
+├── build/
+│   ├── QQBotLauncher.spec       # 普通模式打包配置（console=False、不请求提权）
+│   ├── QQBotLauncherAdmin.spec  # 管理员模式打包配置（内嵌 requireAdministrator 清单）
+│   ├── admin.manifest           # 提权清单（requireAdministrator）
+│   └── version_info.txt         # exe 文件属性用的版本信息（由 build_exe.py 从 VERSION 生成）
 ├── docs/
 │   └── screenshots/             # README 用的界面截图（浅色 / 深色，作者本机实拍）
 │   （作者本机还有 _local/ 放私人笔记，整个目录不进仓库 —— 你那边不会看到）
@@ -1320,6 +1326,8 @@ QQBot启动管理器/
 ├── 启动管理器（普通 / 管理员）.pyw  # pythonw 启动，屏幕上零控制台
 ├── 启动方式说明.md              # 各种启动方式对比 / 打包 exe / 安全警报 / 常见坑
 ├── CONTRIBUTING.md              # 贡献指南（Issue 模板 / PR 流程 / 自检命令 / 代码约定）
+├── CHANGELOG.md                 # 更新日志（每个版本改了什么，现象→根因→修法）
+├── VERSION                      # 版本号（一行 1.0.1；改版本时与 app/version.py 一起改）
 ├── launcher.py                  # exe 启动器源码（打包出来的 exe 就是它）
 ├── bots_config.json             # 机器人配置（首次运行自动生成）
 ├── bots_config.example.json     # 配置样板（不含个人路径，便于对照字段）

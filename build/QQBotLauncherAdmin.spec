@@ -103,6 +103,11 @@ exe = EXE(  # noqa: F821
     entitlements_file=None,
     # 关键：内嵌"需要管理员"清单
     manifest=str(PROJECT_ROOT / "build" / "admin.manifest"),
+    # 文件属性（右键 → 属性 → 详细信息里的"文件版本 / 产品版本"）
+    # 由 tools\build_exe.py 从 VERSION 生成；直接用 pyinstaller 跑时如果不在就跳过。
+    version=str(PROJECT_ROOT / "build" / "version_info.txt")
+    if (PROJECT_ROOT / "build" / "version_info.txt").exists()
+    else None,
     icon=str(PROJECT_ROOT / "assets" / "app.ico")
     if (PROJECT_ROOT / "assets" / "app.ico").exists()
     else None,

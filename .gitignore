@@ -31,9 +31,11 @@ ENV/
 # ---------------------------------------------------------------------------
 # PyInstaller 打包产物（都用 tools/build_exe.py 重新生成，不入库）
 #   注意：build/*.spec 与 build/admin.manifest 是**源文件**，必须保留
+#   另：build/version_info.txt 由 tools/build_exe.py 从 VERSION 生成（2026-12-05）
 # ---------------------------------------------------------------------------
 dist/
 build/work/
+build/version_info.txt
 *.manifest.bak
 
 # ---------------------------------------------------------------------------

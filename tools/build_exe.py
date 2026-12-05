@@ -6,31 +6,50 @@
     QQBot启动管理器（管理员）.exe   管理员模式（内嵌 requireAdministrator 清单，
                                     双击弹一次 UAC，之后提权程序不再弹）
 
+另外自动产出（发布用 ✅）：
+    QQBotLauncher-v<版本>.exe        普通模式的**英文名副本**（GitHub 附件只能用 ASCII ✗）
+    QQBotLauncher-admin-v<版本>.exe  管理员模式的英文名副本
+    SHA256SUMS.txt                   上面两个副本的哈希（发布页一并上传）
+
+版本号来源：仓库根的 `VERSION` 文件（一行 `1.0.1`）；打包时自动生成
+`build\\version_info.txt`，写进 exe 的「文件属性 → 详细信息」✅
+
 为什么要打包（相对于 .bat / .vbs 启动脚本）：
     · 不再依赖"哪个 Python 装没装 PyQt6"（解释器与依赖都打进 exe）
     · 没有控制台窗口，也没有 .vbs/.bat 的脚本执行确认框
     · 可以直接建快捷方式、放进 shell:startup 开机自启
 
 用法：
-    python tools\\build_exe.py              # 前置检查 + 打包
+    python tools\\build_exe.py              # 前置检查 + 打包 + 生成发布副本/哈希
     python tools\\build_exe.py --check      # 只做前置检查
     python tools\\build_exe.py --one        # 只打包普通模式
     python tools\\build_exe.py --admin      # 只打包管理员模式
 """
 
+import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:      # 让 `import app.version` 在 tools\ 下也能工作
+    sys.path.insert(0, str(ROOT))
 BUILD_DIR = ROOT / "build"
 DIST_DIR = ROOT / "dist"
 
 SPEC_NORMAL = BUILD_DIR / "QQBotLauncher.spec"
 SPEC_ADMIN = BUILD_DIR / "QQBotLauncherAdmin.spec"
 MANIFEST_ADMIN = BUILD_DIR / "admin.manifest"
+
+VERSION_FILE = ROOT / "VERSION"
+VERSION_INFO = BUILD_DIR / "version_info.txt"
+
+#: 打出来的两个 exe 的原始文件名（中文 ✗ 不能当附件 ✗）
+EXE_NORMAL_NAME = "QQBot启动管理器.exe"
+EXE_ADMIN_NAME = "QQBot启动管理器（管理员）.exe"
 
 failures = []
 
@@ -43,6 +62,115 @@ def check(label: str, cond: bool, detail: str = "") -> None:
 
 def info(label: str, value) -> None:
     print("  {:<28} {}".format(label, value))
+
+
+def read_version() -> str:
+    """从仓库根 `VERSION` 读版本号（读不到/格式不对返回空串）。"""
+    try:
+        text = VERSION_FILE.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    match = re.match(r"^(\d+)\.(\d+)\.(\d+)$", text)
+    return text if match else ""
+
+
+def version_numbers(version: str) -> tuple:
+    """`1.0.1` → `(1, 0, 1, 0)`（exe 文件属性要求的四段式）。"""
+    parts = []
+    for chunk in (version or "0.0.0").split(".")[:3]:
+        try:
+            parts.append(int(chunk))
+        except ValueError:
+            parts.append(0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts) + (0,)
+
+
+def version_info_source(version: str) -> str:
+    """生成 `build/version_info.txt` 的内容（PyInstaller 的 version_file 格式）。"""
+    v4 = version_numbers(version)
+    return """# -*- coding: utf-8 -*-
+# 由 tools\\build_exe.py 从 VERSION 自动生成 —— **不要手改**（改 VERSION 再跑一次即可）
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers={v4},
+    prodvers={v4},
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable('080404b0', [
+        StringStruct('CompanyName', 'QQBotLauncher'),
+        StringStruct('FileDescription', 'QQBot启动管理器'),
+        StringStruct('FileVersion', '{version}'),
+        StringStruct('InternalName', 'QQBotLauncher'),
+        StringStruct('OriginalFilename', 'QQBotLauncher.exe'),
+        StringStruct('ProductName', 'QQBot启动管理器'),
+        StringStruct('ProductVersion', '{version}'),
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [2052, 1200])])
+  ]
+)
+""".format(v4=v4, version=version)
+
+
+def write_version_info(version: str) -> Path:
+    """把版本信息文件写到 build/version_info.txt（两个 spec 都会引用它）。"""
+    VERSION_INFO.write_text(version_info_source(version), encoding="utf-8")
+    return VERSION_INFO
+
+
+def sha256_of(path: Path) -> str:
+    """文件 SHA256（分块读，避免把 40MB 的 exe 一次性塞进内存）。"""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def publish_artifacts(version: str) -> list:
+    """把 dist 里的中文名 exe 复制成**英文名 + 版本号**，并生成 SHA256SUMS.txt。
+
+    为什么必须英文名：GitHub 的上传接口会把中文文件名剥掉，只剩 ASCII，
+    于是两个附件会变成同名 ✗（真机 2026-10-06 踩过）。发布时用这两个副本 ✅
+    """
+    if not version:
+        print("  跳过发布副本：读不到 VERSION")
+        return []
+    pairs = [
+        (EXE_NORMAL_NAME, "QQBotLauncher-v{}.exe".format(version)),
+        (EXE_ADMIN_NAME, "QQBotLauncher-admin-v{}.exe".format(version)),
+    ]
+    made = []
+    for source_name, target_name in pairs:
+        source = DIST_DIR / source_name
+        if not source.exists():
+            print("  跳过（还没打出来）：{}".format(source_name))
+            continue
+        target = DIST_DIR / target_name
+        shutil.copy2(str(source), str(target))
+        made.append(target)
+        info("  " + target_name, "{:.1f} MB".format(target.stat().st_size / (1024 * 1024)))
+
+    if not made:
+        return []
+
+    lines = ["{}  {}".format(sha256_of(path), path.name) for path in made]
+    sums = DIST_DIR / "SHA256SUMS.txt"
+    sums.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("  SHA256：")
+    for line in lines:
+        print("    " + line)
+    print("  已写出 {}".format(sums))
+    return made + [sums]
 
 
 def spec_code(text: str) -> str:
@@ -98,14 +226,29 @@ def preflight() -> None:
     check("管理员清单存在", MANIFEST_ADMIN.exists(), str(MANIFEST_ADMIN))
 
     print("\n[2] 打包配置检查")
+    version = read_version()
+    info("版本（VERSION）", version or "读不到 ✗")
+    check("VERSION 存在且是 x.y.z", bool(version), str(VERSION_FILE))
+    py_version = ""
+    try:
+        import app.version as app_version  # noqa: F401  (从仓库根导入)
+
+        py_version = getattr(app_version, "__version__", "")
+    except ImportError as exc:
+        py_version = "导入失败：{}".format(exc)
+    check("app/version.py 与 VERSION 一致", py_version == version,
+          "{} vs {}".format(py_version, version))
+
     if SPEC_NORMAL.exists():
         text = SPEC_NORMAL.read_text(encoding="utf-8")
         check("  普通模式：无控制台（console=False）", "console=False" in text)
         check("  普通模式：不请求提权", "requireAdministrator" not in text)
+        check("  普通模式：带 version_info（exe 文件属性）", "version_info.txt" in text)
     if SPEC_ADMIN.exists():
         text = SPEC_ADMIN.read_text(encoding="utf-8")
         check("  管理员模式：无控制台（console=False）", "console=False" in text)
         check("  管理员模式：内嵌 admin.manifest", "admin.manifest" in text)
+        check("  管理员模式：带 version_info（exe 文件属性）", "version_info.txt" in text)
     if MANIFEST_ADMIN.exists():
         text = MANIFEST_ADMIN.read_text(encoding="utf-8")
         check("  清单里 requestedExecutionLevel = requireAdministrator",
@@ -172,6 +315,13 @@ def main() -> int:
         print("\n前置检查全部通过（未打包，因为指定了 --check）。")
         return 0
 
+    version = read_version()
+    if not version:
+        print("\n读不到 VERSION，停止打包。")
+        return 1
+    info_path = write_version_info(version)
+    print("\n[2.5] 已生成版本信息：{}（版本 {}）".format(info_path.name, version))
+
     want_normal = "--admin" not in args
     want_admin = "--one" not in args
 
@@ -192,13 +342,20 @@ def main() -> int:
             size_mb = item.stat().st_size / (1024 * 1024)
             info("  " + item.name, "{:.1f} MB".format(size_mb))
 
+    print("\n[5] 发布副本（英文名 + 版本号）与哈希")
+    artifacts = publish_artifacts(version)
+
     print("\n提示：")
     print("  · bot 配置文件 bots_config.json 会生成在 exe **旁边**（首次运行）。")
     print("  · 把 exe 复制到别处也能自洽运行；建议连同 scripts\\ 一起复制。")
     print("  · 管理员版双击会弹一次 UAC —— 这是内嵌清单要求的，属预期行为。")
+    print("  · 发布时上传 dist\\ 下的：QQBotLauncher-v{0}.exe / "
+          "QQBotLauncher-admin-v{0}.exe / SHA256SUMS.txt".format(version))
 
     failed = [label for label, ok in results.items() if not ok]
     print("\n结果：", "全部通过" if not failed else "失败：{}".format(failed))
+    if not failed and artifacts:
+        print("发布产物：{} 个".format(len(artifacts)))
     return 1 if failed else 0
 
 
