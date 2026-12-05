@@ -85,22 +85,39 @@ STATE_TEXTS = {
 }
 
 def collect_pane_widgets(host: Optional[QWidget]) -> List["PaneWidget"]:
-    """递归收集容器里的所有 PaneWidget（按界面顺序）。"""
+    """递归收集容器里的所有 PaneWidget（按**真实界面顺序**）。
+
+    ⚠️ 真机 2026-12-05：原来用 `findChildren(...)` 收集 ✗ —— Qt 文档明确写
+    "顺序不保证" ✅，于是诊断脚本里"控件顺序反了"的结论可能是**假象** ✗。
+    现在按 splitter 子项索引 / 布局子项顺序遍历 ✅ = 眼睛看到的顺序 ✅
+    """
     if host is None:
         return []
     if isinstance(host, PaneWidget):
         return [host]
-    result: List[PaneWidget] = []
-    for child in host.findChildren(
-        PaneWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
-    ):
-        result.append(child)
-    for child in host.findChildren(
-        QSplitter, options=Qt.FindChildOption.FindDirectChildrenOnly
-    ):
-        result.extend(collect_pane_widgets(child))
-    return result
 
+    result: List["PaneWidget"] = []
+    if isinstance(host, QSplitter):
+        for index in range(host.count()):
+            child = host.widget(index)
+            if child is not None:
+                result.extend(collect_pane_widgets(child))
+        return result
+
+    layout = host.layout()
+    if layout is not None:
+        for index in range(layout.count()):
+            item = layout.itemAt(index)
+            widget = item.widget() if item is not None else None
+            if widget is not None:
+                result.extend(collect_pane_widgets(widget))
+        if result:
+            return result
+
+    for child in host.children():
+        if isinstance(child, (PaneWidget, QSplitter)):
+            result.extend(collect_pane_widgets(child))
+    return result
 
 def collect_splitter_orientations(host: Optional[QWidget]) -> List[str]:
     """按层级读出所有 splitter 的方向（"h" / "v"），供自检与调试使用。"""

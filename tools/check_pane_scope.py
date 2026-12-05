@@ -348,6 +348,15 @@ def main() -> int:
           "if kind == layout_model.KIND_CUSTOM:" in _menu
           and "tab.apply_layout_tree(tree, notify=False," in _menu)
 
+    print("\n[24] 窗格收集顺序 = 真实视觉顺序（真机 2026-12-05）")
+    _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
+    _start = _pw.find("def collect_pane_widgets(")
+    _func = _pw[_start:_pw.find("\ndef ", _start + 10)] if _start >= 0 else ""
+    check("  按 splitter 子项索引遍历",
+          "for index in range(host.count()):" in _func)
+    check("  不再用 findChildren（顺序不保证）",
+          "findChildren(" not in _func)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 
