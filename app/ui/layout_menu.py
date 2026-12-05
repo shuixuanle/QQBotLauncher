@@ -11,7 +11,7 @@
     · 每个 bot 的布局偏好（kind / 自定义树）与窗格比例的读写（QSettings）
 """
 
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from PyQt6.QtGui import QAction
 
@@ -208,6 +208,8 @@ class LayoutMenuMixin:
 
     #: 防重入：切焦点 → 重排 → layoutChanged → 保存 … 不能再触发一次切焦点
     _applying_program_layout = False
+    #: 每个 bot 上一次的焦点程序 id（切走时把当前排版存回它名下 —— 5.5 最后一块）
+    _last_focus_program: Dict[str, str] = {}
 
     def _change_log_font(self, delta: int) -> None:
         """布局菜单里的「日志字号 ±」：套到当前机器人的所有日志视图。"""
@@ -235,6 +237,30 @@ class LayoutMenuMixin:
             return
         self.statusBar().showMessage("日志字号已重置为 {} pt".format(size), 3000)
         self._rebuild_layout_menu()
+
+    def _remember_tree_for(self, bot_id: str, program_id: str, tab) -> None:
+        """把 tab 当前的布局树存到指定程序名下（切走时调用）。
+
+        存的是**整棵树**（不只 kind）：这样"在 A 下拖过分隔条 / 换过模板"的排版，
+        切到 B 再切回 A 时能原样回来 ✅
+        """
+        if not bot_id or not program_id or tab is None:
+            return
+        try:
+            tree_json = layout_model.tree_to_json(tab.layout_tree())
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+        if not tree_json:
+            return
+        try:
+            self._settings.setValue(
+                layout_model.settings_program_tree_key(bot_id, program_id), tree_json)
+            self._settings.setValue(
+                layout_model.settings_program_layout_key(bot_id, program_id),
+                layout_model.layout_kind_of(tab.layout_tree()))
+            self._settings.sync()
+        except (TypeError, ValueError):
+            return
 
     def _apply_program_layout(self, bot_id: str, program_key: str) -> bool:
         """5.5（R2）：把某个程序的布局偏好套到界面上。
@@ -282,13 +308,27 @@ class LayoutMenuMixin:
             if current != layout_model.KIND_SINGLE:
                 return False
             kind = layout_model.KIND_SINGLE      # 继续往下走，用新的焦点程序重排
+        #  5.5 最后一块：切走之前，把**当前这套排版**存回上一个焦点程序名下 ✅
+        #  否则"在 A 下改成左右分屏、切到 B、再切回 A"时 A 的排版会丢 ✗
+        previous = self._last_focus_program.get(bot_id, "")
+        if previous and previous != program_id:
+            self._remember_tree_for(bot_id, previous, tab)
+        self._last_focus_program[bot_id] = program_id
+
         self._applying_program_layout = True
         try:
-            if kind == layout_model.KIND_CUSTOM:
+            #  5.5：只要有这个程序的树就按树恢复（能保住"拖过比例 / 自定义拆法"）；
+            #  没有树才退回按 kind 模板重建 ✅
+            tree = None
+            try:
                 tree = layout_model.tree_from_json(self._settings.value(
                     layout_model.settings_program_tree_key(bot_id, program_id), ""))
-                if tree is not None:
-                    tab.apply_layout_tree(tree, notify=False)
+            except (TypeError, ValueError):
+                tree = None
+            if tree is not None:
+                tab.apply_layout_tree(tree, notify=False)
+            elif kind == layout_model.KIND_CUSTOM:
+                return False
             else:
                 tab.set_layout(kind, notify=False, program_id=program_id)
             return True

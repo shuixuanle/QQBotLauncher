@@ -307,6 +307,17 @@ def main() -> int:
     check("  颜色序列不受影响（只动光标控制那几个）",
           '"\\x1b[31m"' not in _prog and '"\\x1b[2K"' in _prog)
 
+    print("\n[23] 5.5 最后一块：切走时把排版存回该程序（真机 2026-12-05）")
+    _menu = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
+    check("  有 _remember_tree_for（切走时按程序存整棵树）",
+          "def _remember_tree_for(" in _menu
+          and "settings_program_tree_key(bot_id, program_id)" in _menu)
+    check("  切焦点时先存回上一个程序",
+          "_last_focus_program" in _menu
+          and "self._remember_tree_for(bot_id, previous, tab)" in _menu)
+    check("  读回时优先用该程序的树（保住拖过的比例）",
+          "if tree is not None:\n                tab.apply_layout_tree(tree, notify=False)" in _menu)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 
