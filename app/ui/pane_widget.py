@@ -263,16 +263,12 @@ class PaneWidget(QWidget):
             program_id = node.current or (node.programs[0] if node.programs else "")
             if program_id:
                 view = self._create_view(program_id, self)
+                #  真机 2026-12-05："上下分屏时中间空太多" ✗ —— 元凶就是之前这条
+                #  "标签栏等高占位"（`QTabBar.sizeHint()` 会把样式内边距算进去 ✗，
+                #  实测能到 40~70px ✗，在窗格底部留出一条空白 ✅）。
+                #  那个占位当初只为"单程序实例与多程序实例高度一致" ✗，
+                #  需求已经变了（各程序平级 ✅）→ 直接去掉，让日志区填满窗格 ✅
                 outer.addWidget(view, 1)
-                #  真机 2026-10-23：单程序的实例看起来"日志区更宽、离上面更近" ✗ ——
-                #  原因不是布局不一致，而是多程序窗格底部多了标签栏（约 25px）。
-                #  这里在单程序窗格底部补一块**同样高**的空白，两边的日志框尺寸就一致了 ✅
-                #  （比"改结构让它也用标签栏"轻得多 ✗；标签栏高度变了这里也跟着变 ✅）
-                spacer = QWidget(self)
-                spacer.setObjectName("paneTabSpacer")
-                spacer.setFixedHeight(self._tab_bar_height())
-                spacer.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-                outer.addWidget(spacer)
 
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self._apply_pane_style()

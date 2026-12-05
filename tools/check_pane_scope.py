@@ -296,9 +296,10 @@ def main() -> int:
     _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
     check("  有 _tab_bar_height()（按 QTabBar 量高度）",
           "def _tab_bar_height(" in _pw and "QTabBar" in _pw)
-    check("  单程序分支加了等高占位",
-          "paneTabSpacer" in _pw
-          and "spacer.setFixedHeight(self._tab_bar_height())" in _pw)
+    #  2026-12-05：那个"标签栏等高占位"已删除 —— QTabBar.sizeHint() 含样式内边距
+    #  （实测 40~70px ✗ → 上下分屏时中间空一条 ✅）
+    check("  单程序窗格不再留标签栏占位（日志区填满）",
+          "paneTabSpacer" not in _pw)
 
     print("\n[21] 切实例不闪（真机 2026-10-23）")
     _tab = (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8")
