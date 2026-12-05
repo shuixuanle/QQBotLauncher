@@ -554,7 +554,8 @@ class PaneWidget(QWidget):
         view = BotLogView(
             program_key=key,
             program_name=program.name if program is not None else program_id,
-            role_text=role_display(program.role) if program is not None else "",
+            #  不传角色：标题里不再出现「（主程序）」✗（2026-12-05 各程序平级）
+            role_text="",
             working_dir=self._working_dirs.get(program_id, ""),
             parent=parent,
             max_lines=self._max_lines,
@@ -654,19 +655,26 @@ class PaneWidget(QWidget):
         return self._key_of(self.current_program_id())
 
     def title_for(self, program_id: str) -> str:
-        """标题文字：程序名（角色）——空窗格给个占位。"""
+        """标题文字：**只放程序名**（空窗格给个占位）。
+
+        真机 2026-12-05：去掉「（主程序）/（副程序）」后缀 ✗ —— 同一实例内各程序
+        等级一致 ✅，标题里再标角色只会误导 ✅
+        """
         program = self._programs.get(self._key_of(program_id)) if program_id else None
         if program is None:
             return "（空窗格）"
-        return "{}（{}）".format(program.name or program_id, role_display(program.role))
+        return program.name or program_id
 
     def _short_label(self, program_id: str) -> str:
-        """标签页文字（只放程序名，避免标签过长）。"""
+        """标签页文字（只放程序名，避免标签过长）。
+
+        真机 2026-12-05：去掉「★ 」前缀 ✗ —— 各程序平级，不再标 primary ✅
+        """
         program = self._programs.get(self._key_of(program_id))
-        name = program.name if program is not None else program_id
-        return "★ {}".format(name) if self._is_primary(program_id) else name
+        return program.name if program is not None else program_id
 
     def _is_primary(self, program_id: str) -> bool:
+        """保留这个方法：现在只表示"打开窗口时默认先显示谁" ✅"""
         program = self._programs.get(self._key_of(program_id))
         return bool(program is not None and program.role == ROLE_PRIMARY)
 

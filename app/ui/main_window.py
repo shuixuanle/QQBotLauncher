@@ -1291,7 +1291,8 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
             "",
         ]
         for key in status.program_names:
-            role = "主程序" if status.roles.get(key) == ROLE_PRIMARY else "副程序"
+            #  2026-12-05：不再用"主程序/副程序"区分等级 ✅
+            role = "默认先显示" if status.roles.get(key) == ROLE_PRIMARY else "同实例同级"
             lines.append("  {} · {} · {}".format(
                 role,
                 format_program_status_line(status, key),
@@ -1717,7 +1718,8 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
             "  ●  运行中        ◐  启动中 / 停止中 / 部分运行\n"
             "  ○  未运行        !  异常（启动失败或非 0 退出）\n"
             "  ［2/3］＝ 该机器人 3 个程序中有 2 个在运行\n"
-            "  ★  主程序（primary），其余为副程序\n\n"
+            "  （不再用 ★ 标主程序：同一实例内各程序平级，顺序由你在左栏上移/下移决定）\n"
+            "  角色的作用只剩一个：打开窗口时默认先显示「主程序」那个 ✅\n\n"
             "【常用快捷键】\n"
             "  Ctrl+N 新建 Bot          Ctrl+E 编辑当前 Bot\n"
             "  Ctrl+B 查看已有 bot      F5 / Shift+F5 启动 / 停止当前 Bot\n"

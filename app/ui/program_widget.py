@@ -881,6 +881,8 @@ class ProgramWidget(QWidget):
     # ------------------------------------------------------------------
 
     def _update_header(self) -> None:
+        #  真机 2026-12-05：日志视图标题**不挂角色后缀** ✗ —— 各程序平级 ✅；
+        #  role 只用于"打开窗口时默认先显示谁" ✅（所以 role_text 现在总是空 ✅）
         if self._role_text:
             self.title_label.setText("{}（{}）".format(self._program_name, self._role_text))
         else:

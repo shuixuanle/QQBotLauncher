@@ -91,9 +91,11 @@ LAYOUT_CHOICES = (
 # 常量
 # ---------------------------------------------------------------------------
 
+#: 角色只剩一个作用：**打开窗口时默认先显示谁** ✅（2026-12-05：各程序平级，
+#: 不再分等级；顺序改由左栏上移/下移决定 ✅）
 ROLE_CHOICES = (
-    (ROLE_PRIMARY, "主程序（primary）"),
-    (ROLE_SECONDARY, "副程序（secondary）"),
+    (ROLE_PRIMARY, "打开窗口时默认先显示这个"),
+    (ROLE_SECONDARY, "普通（同实例同级）"),
 )
 
 #: 启动延迟上限（秒）
@@ -360,7 +362,7 @@ class ProgramEditor(QWidget):
     def display_name(self) -> str:
         """列表里显示的名字。"""
         name = self.name_edit.text().strip() or "未命名程序"
-        return "{}（{}）".format(name, role_display(self.current_role()))
+        return name      #  2026-12-05：程序列表里不再拼「（主程序）」等角色后缀 ✅
 
     def current_role(self) -> str:
         """当前选择的角色。"""

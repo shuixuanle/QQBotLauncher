@@ -148,6 +148,15 @@ def main() -> int:
     check("  sort_programs 不再按 role 重排（保留用户顺序）",
           "def sort_programs(self) -> None:" in _cfg
           and "self.programs.sort(key=lambda item: 0 if item.role == ROLE_PRIMARY else 1)" not in _cfg)
+    #  2026-12-05：各程序平级 —— 用户可见的地方不许再出现 ★ / 「（主程序）」后缀
+    _panes = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
+    check("  窗格标题不再带角色后缀",
+          'return "{}（{}）".format(program.name or program_id, role_display(program.role))' not in _panes)
+    check("  窗格标签不再带 ★",
+          '"★ {}".format(name)' not in _panes)
+    _dlg = (ROOT / "app" / "ui" / "edit_bot_dialog.py").read_text(encoding="utf-8")
+    check("  程序列表不再拼「（主程序）」",
+          'return "{}（{}）".format(name, role_display(self.current_role()))' not in _dlg)
     check("  程序行可以上移/下移（move_program）",
           "def move_program(self, program_id: str, offset: int) -> bool:" in _cfg
           and "self.move_program(bot_id, program_key, offset)" in _nav)
