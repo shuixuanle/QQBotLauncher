@@ -635,7 +635,7 @@ class BotTab(QWidget):
         keep_program = self._program_of_key(keep_key) if keep_key else ""
         self._tree = tree
         self._layout_kind = (kind or "").strip() or None
-        self._rebuild_panes()
+        self._rebuild_panes(tree)
         self._apply_pane_sizes()
         QTimer.singleShot(0, self._apply_pane_sizes)
         if self._focused_key not in self._views:
@@ -891,14 +891,23 @@ class BotTab(QWidget):
                 return program.id
         return ""
 
-    def _rebuild_panes(self) -> None:
-        """按当前布局树重建右侧窗格区域。"""
+    def _rebuild_panes(self, tree: Optional[PaneNode] = None) -> None:
+        """按布局树重建右侧窗格区域。
+
+        `tree` 给定时**就用它**（`_apply_tree` 会传进来 ✅）——
+        真机 2026-12-05：原来这里会**自己再算一遍**树 ✗ → 有时算出来的是
+        "旧焦点当 anchor" 的那棵 ✗ → 界面和 `layout_tree()` 不一致 ✅
+        """
         # 1) 程序映射刷新（配置可能变了）
         self._prepare_program_maps()
         program_ids = [program.id for program in self._programs_in_order()]
 
         # 2) 布局与配置对账：用户选过布局 -> 保留；没选过 -> 默认布局
-        if self._layout_kind == layout_model.KIND_CUSTOM:
+        if tree is not None:
+            #  调用方已经把树算好了（含 anchor）→ 不再重复计算 ✅
+            self._tree = tree
+            self._node_paths = node_paths(tree)
+        elif self._layout_kind == layout_model.KIND_CUSTOM:
             #  只有"自定义（拖出来的）布局"需要按配置对账（增删程序后补/删）。
             #  模板布局必须**按模板重建** —— 真机 2026-10-23："选了「单窗格」，
             #  底部标签还在"：原因是这里对单程序树也做了 reconcile，把其它程序
@@ -906,18 +915,20 @@ class BotTab(QWidget):
             tree, _report = layout_model.reconcile(
                 self._tree, program_ids, self._primary_program_id()
             )
+            self._tree = tree
+            self._node_paths = node_paths(tree)
         elif self._layout_kind is not None:
-            #  「单窗格」要记住上次看的是哪个程序（用当前焦点，没有就主程序）——
-            #  真机 2026-10-23："每个程序都会记忆上一次使用时的布局"。
             #  F2：重建时也以"当前焦点程序"为准（不再固定主程序 ✗）
             anchor = self._program_of_key(self._focused_key) or self._primary_program_id()
             if anchor not in program_ids:
                 anchor = self._primary_program_id()
             tree = layout_model.build_tree(self._layout_kind, program_ids, anchor)
+            self._tree = tree
+            self._node_paths = node_paths(tree)
         else:
             tree = layout_model.build_default_tree(program_ids, self._primary_program_id())
-        self._tree = tree
-        self._node_paths = node_paths(tree)
+            self._tree = tree
+            self._node_paths = node_paths(tree)
 
         # 3) 清掉旧区域 —— 但**先把每个程序的日志文本取出来**。
         # 真机反馈："切换日志区布局时日志内容会消失"。

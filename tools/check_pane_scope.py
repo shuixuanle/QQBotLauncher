@@ -160,6 +160,11 @@ def main() -> int:
           "_single_layout_program(bot_id)" in _menu
           and "_nav_selected_program_key()" in _menu)
     #  F2（2026-12-05）：重建也以"当前焦点程序"为准，不再固定主程序 ✗
+    #  2026-12-05（诊断脚本第二轮证实）：界面和树不一致 —— `_rebuild_panes` 会
+    #  **自己再算一遍树** ✗ → 必须直接用 `_apply_tree` 传进来的那棵 ✅
+    check("  _rebuild_panes 直接用传入的树（不再二次计算）",
+          "def _rebuild_panes(self, tree: Optional[PaneNode] = None)" in _tab
+          and "self._rebuild_panes(tree)" in _tab)
     #  2026-12-05（诊断脚本证实）：kind 与当前相同也不能直接 return ✗ ——
     #  否则"点副程序后当前程序永远上不去"✅ 必须用新 anchor 重排 ✅
     _menu2 = (ROOT / "app" / "ui" / "layout_menu.py").read_text(encoding="utf-8")
