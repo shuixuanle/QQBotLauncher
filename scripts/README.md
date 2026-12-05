@@ -83,7 +83,7 @@ rem 这里放真正要跑的命令
   （路径、dotnet 版本都是本地的），对别人没有意义，所以 `.gitignore` 里忽略了它。
   你照着上面的模板写自己的脚本即可。
 
-> 想验证自己的脚本没写歪：`python tools\check_hydrant_launcher.py`
+> 想验证自己的脚本没写歪：`python tools\config\check_hydrant_launcher.py`
 > 会检查 ASCII / CRLF / `net session` 提权 / `-Wait` / 退出码透传，
 > 以及"没有在 `( … )` 块里用 `%CD%`"这条真机事故的回归项；
 > 本机没有这个脚本时它会直接跳过。

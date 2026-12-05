@@ -206,7 +206,7 @@ def main() -> int:
             print("!! --timeout 后面要跟秒数，例如 --timeout 300")
             return 2
 
-    scripts = sorted(TOOLS.glob("check_*.py"))
+    scripts = sorted(TOOLS.rglob("check_*.py"))       # 支持 tools/<组>/check_*.py ✅
     if not scripts:
         print("!! tools/ 下没有 check_*.py")
         return 1
@@ -214,7 +214,7 @@ def main() -> int:
     if "--list" in argv:
         print("将会运行 {} 个检查器：".format(len(scripts)))
         for path in scripts:
-            print("    " + path.name)
+            print("    " + path.relative_to(TOOLS).as_posix())
         return 0
 
     pyqt6 = has_pyqt6()
@@ -236,8 +236,10 @@ def main() -> int:
     passed, failed, skipped_list = [], [], []
     durations = []
     for index, path in enumerate(scripts, start=1):
-        name = path.name
-        if name in NEEDS_PYQT6 and not pyqt6:
+        #  显示成 "组/文件名"（tools/<组>/check_xxx.py ✅），执行仍用完整路径 ✅
+        name = path.relative_to(TOOLS).as_posix()
+        #  ⚠️ 必须用**文件基名**判断（name 现在是 "组/文件名" ✗，真机 2026-12-05 踩过 ✅）
+        if path.name in NEEDS_PYQT6 and not pyqt6:
             skipped_list.append((name, "需要 PyQt6"))
             print("  [SKIP] [{:>2}/{}] {:<30} 需要 PyQt6".format(index, total, name))
             continue

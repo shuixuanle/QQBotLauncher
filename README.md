@@ -370,7 +370,7 @@ tools\run_all_checks.bat                :: 同上，双击也能跑（自动切 
 > 每个检查器都有 `sys.stdout.reconfigure(errors="replace")` 兜底；
 > `run_all_checks.py` 给子进程统一设 `PYTHONIOENCODING=utf-8`；
 > `tools\run_all_checks.bat` 还会 `chcp 65001` 让控制台本身也吃 UTF-8。
-> 这条也由 `tools\check_console_output.py` 盯着。
+> 这条也由 `tools\ui\check_console_output.py` 盯着。
 >
 > **跑的时候怎么知道还没跑完**（真机反馈：有几个检查器要跑十几秒，屏幕没动静，
 > 看着像跑完了、顺手把窗口关了 —— 其实还剩一堆）。所以现在的输出长这样：
@@ -655,7 +655,7 @@ cmd / 终端实时输出（就是日志面板本身，按程序 key 分发，彼
     浅色板的深度是**按 WCAG 对比度定**的（真机反馈"颜色深些观感更好"之后调过一版）：
     基础色 1-6 达到 8:1 左右（与正文同级），亮色 9-14 约 6:1（仍保留"亮一档"的语义），
     灰阶则**故意反着来** —— 终端里的"亮白"在浅底上等于隐形，这里换成深灰。
-    改色板前先跑 `python tools\check_ansi_log.py`，它会逐个算对比度。
+    改色板前先跑 `python tools\logs\check_ansi_log.py`，它会逐个算对比度。
     详见[日志里那些 `[32;20m`、`[0m` 是什么？](#日志里那些-3220m0m-是什么)。
 - **菜单栏使用 Qt 自绘**：为了让菜单栏颜色可控（Windows 原生菜单栏不跟随应用主题，
   曾出现"深色模式黑字 / 浅色模式白字"），程序关闭了原生菜单栏
@@ -722,8 +722,8 @@ python main.py --theme-debug
   下次启动自动带上；想回内置点「恢复内置」或「清除自定义」。
 - 换个底色多比几轮常常有惊喜：这层偏暖的 `#f0efe9` 会让蓝/青显脏，换成 `#eef2f6` 会好很多。
 
-> 想知道"为什么是这样配的"：`python tools\check_ansi_log.py` 会把两套 ANSI 色板逐个算对比度；
-> `python tools\check_palette_studio.py` 盯着整条链路：**菜单入口 → 对话框 → 立即生效 →
+> 想知道"为什么是这样配的"：`python tools\logs\check_ansi_log.py` 会把两套 ANSI 色板逐个算对比度；
+> `python tools\ui\check_palette_studio.py` 盯着整条链路：**菜单入口 → 对话框 → 立即生效 →
 > 存设置 → 启动载入 → 配色记录**，以及**每个角色是否真的可覆盖**（15 个角色逐个试一遍）。
 
 <a id="4-配置文件是怎么写入的先看这节"></a>
@@ -1183,8 +1183,8 @@ reg delete "HKCU\Software\QQBotLauncher\QQBot启动管理器\nav" /f
 - 换主题时日志会**按新色板重画**（原文一直留着），否则深色下配的亮黄亮白
   挪到浅色底上会看不见；复制日志 / 保存出来的文本里**不含**任何转义序列。
 
-自检：`python app\ansi.py`（25 条断言）、`python tools\check_ansi_log.py`，
-以及真机级的 `python tools\check_ansi_live.py`（离屏建一个日志控件真喂一段日志）。
+自检：`python app\ansi.py`（25 条断言）、`python tools\logs\check_ansi_log.py`，
+以及真机级的 `python tools\logs\check_ansi_live.py`（离屏建一个日志控件真喂一段日志）。
 
 <a id="深色模式下日志文字是黑的"></a>
 ### 深色模式下日志文字是黑的？
@@ -1196,7 +1196,7 @@ reg delete "HKCU\Software\QQBotLauncher\QQBot启动管理器\nav" /f
 现在 `apply_log_palette()` 把 `background-color` / `color` / `selection-*`
 **同时**写进样式表与调色板（连 `viewport()` 的调色板一起设），两条路指向同一个
 明确颜色，无论 Qt 走哪条都不会再出现黑字。自检项 `[12.5]` 与
-`tools\check_log_pane.py` 都会断言这一点。
+`tools\ui\check_log_pane.py` 都会断言这一点。
 
 <a id="命令里带引号的参数含空格的路径能正常启动吗"></a>
 ### 命令里带引号的参数、含空格的路径能正常启动吗？
@@ -1208,7 +1208,7 @@ reg delete "HKCU\Software\QQBotLauncher\QQBot启动管理器\nav" /f
 > `python -c "import time; …"` 传给子进程的代码段会**带着引号**，
 > Python 把它当成一个字符串字面量 —— 语法合法、什么都不做、**退出码 0、零输出**，
 > 看起来就像"进程自己正常退出了"。含空格的路径（`-jar "C:\Program Files\x.jar"`）
-> 同理会被当成"带引号的文件名"。现在由 `tools\check_command_argv.py` 盯着。
+> 同理会被当成"带引号的文件名"。现在由 `tools\config\check_command_argv.py` 盯着。
 
 <a id="切换日志区布局后日志内容没了"></a>
 ### 切换日志区布局后日志内容没了？
@@ -1238,7 +1238,7 @@ reg delete "HKCU\Software\QQBotLauncher\QQBot启动管理器\nav" /f
 > 这里修过一个很危险的 bug：窗格按钮曾经遍历窗格内**所有**程序，
 > 于是"点某个副程序的停止 → 整个实例的程序全被停掉"。
 > 现在 `PaneWidget._emit_action()` 只发一个 key（`current_key()`），
-> `tools\check_pane_scope.py` 会断言"函数里不允许出现任何循环"。
+> `tools\ui\check_pane_scope.py` 会断言"函数里不允许出现任何循环"。
 
 <a id="重启在需要强制停止时没能重新启动"></a>
 ### 「重启」在需要强制停止时没能重新启动？
@@ -1256,12 +1256,12 @@ reg delete "HKCU\Software\QQBotLauncher\QQBot启动管理器\nav" /f
 验证手段：
 
 ```bat
-python tools\check_restart_flow.py     :: 静态断言（12 项）
-python tools\check_restart_force.py    :: 真实进程跑一遍：启动 → 强制停止 → 自动重启 → PID 必须变
-python tools\check_tool_api_usage.py   :: 核对测试脚本调用的成员是否真的存在
+python tools\runtime\check_restart_flow.py     :: 静态断言（12 项）
+python tools\runtime\check_restart_force.py    :: 真实进程跑一遍：启动 → 强制停止 → 自动重启 → PID 必须变
+python tools\repo\check_tool_api_usage.py   :: 核对测试脚本调用的成员是否真的存在
 ```
 
-> `check_restart_force.py` 需要在装有 PyQt6 的机器上跑（它会真的起一个
+> `runtime/check_restart_force.py` 需要在装有 PyQt6 的机器上跑（它会真的起一个
 > `python -c "..." time.sleep(120)` 进程，只把 `_taskkill_sync` 打成桩）。
 
 <a id="六项目结构"></a>
@@ -1301,12 +1301,16 @@ QQBot启动管理器/
 │       ├── start_menu.py        # 「启动全部 ▾」的树形勾选菜单（挑这次要启动哪些程序）
 │       └── _selftest_bots_config.json  # 自检用的配置样本（--selftest 读取）
 ├── tools/
-│   ├── run_all_checks.py        # 一次跑完所有检查器（末尾汇总 通过/失败/跳过）
+│   ├── run_all_checks.py        # 一次跑完所有检查器（自动递归 tools/*/check_*.py）
 │   ├── run_all_checks.bat       # 同上，双击入口（chcp 65001 + 自动找解释器）
-│   ├── check_*.py               # 31 个检查器：每个都对应一个踩过的坑（见 CONTRIBUTING.md 的表）
+│   ├── ui/                      # 12 个界面检查器（窗格 / 导航 / 标签 / 配色 / 控制台输出）
+│   ├── config/                  # 5 个配置与命令检查器（argv / 消防栓 / 模块属性）
+│   ├── runtime/                 # 4 个进程启停检查器（重启 / 强制停止 / 分配控制台）
+│   ├── logs/                    # 2 个日志检查器（ANSI 颜色 / 实时输出）
+│   ├── repo/                    # 8 个仓库类检查器（布局 / 文档链接 / 名字 / 定义顺序 / 打包）
+│   ├── 每个检查器都对应一个踩过的坑（见 CONTRIBUTING.md 的表）
 │   ├── palette_studio.py        # 配色工作台：真控件上试色 → 存成自定义配色（需 PyQt6）
 │   ├── _theme_probe.py          # 检查器公用：把 theme.py 里不依赖 Qt 的部分抠出来跑
-│   ├── check_definition_order.py # 真·导入测试 + 「先用后定义」检查（见 CONTRIBUTING.md）
 │   ├── md_anchor.py             # GitHub 标题锚点算法（README 目录生成与校验共用一份）
 │   ├── build_exe.py             # 一键打包：两个 exe + 英文名副本 + SHA256SUMS.txt
 │   └── diagnostics/             # 只读诊断脚本 + README（颜色 dump / 主题自检 / 像素取色）
@@ -1358,8 +1362,8 @@ main.py ──> app.ui.main_window ──> app.ui.bot_tab ──> app.ui.program
 > 提交/改动前跑这几条（不开窗口也能跑）：
 > ```bat
 > python -m py_compile main.py app\*.py app\ui\*.py tools\*.py   :: 语法
-> python tools\check_names.py                                     :: 未定义名字（含忘 import）
-> python tools\check_module_attrs.py                              :: 跨模块属性名
+> python tools\repo\check_names.py                                     :: 未定义名字（含忘 import）
+> python tools\config\check_module_attrs.py                              :: 跨模块属性名
 > python main.py --doctor                                         :: 逐个导入所有模块
 > ```
 >
