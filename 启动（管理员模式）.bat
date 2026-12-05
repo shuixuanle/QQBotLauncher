@@ -63,7 +63,7 @@ if %errorlevel%==0 goto already_admin
 
 echo Requesting administrator rights - please click Yes on the UAC prompt...
 echo   [if Windows UAC is set to "never notify", no prompt appears - that is normal]
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath '%PYW%' -ArgumentList 'main.py','--no-elevate' -WorkingDirectory '%~dp0' -Verb RunAs -Wait -PassThru; exit $p.ExitCode } catch { exit 1223 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $p = Start-Process -FilePath '%PYW%' -ArgumentList 'main.py','--config','%~dp0bots_config.json','--no-elevate' -WorkingDirectory '%~dp0' -Verb RunAs -Wait -PassThru; exit $p.ExitCode } catch { exit 1223 }"
 set "RC=%errorlevel%"
 if not "%RC%"=="0" (
     echo.
@@ -76,7 +76,7 @@ exit /b %RC%
 
 :already_admin
 echo Already running as administrator - starting directly, no UAC prompt.
-"%PYW%" main.py --no-elevate
+"%PYW%" main.py --config "%~dp0bots_config.json" --no-elevate
 set "RC=%errorlevel%"
 exit /b %RC%
 

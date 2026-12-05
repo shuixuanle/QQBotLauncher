@@ -309,10 +309,29 @@ def resolve_config_path(explicit: Optional[Path]) -> Path:
 
 
 def stored_config_path() -> Optional[Path]:
-    """读取上次使用过的配置文件路径（由 QSettings 保存）。"""
+    """读取上次使用过的配置文件路径（由 QSettings 保存）。
+
+    ⚠️ 真机 2026-12-05：用户早先把 exe 复制到 `D:\\bot\\` 跑过一次 ✗ → 这里记住了
+    `D:\\bot\\bots_config.json` ✅ → 之后从**项目目录**启动也去读那份（默认配置 ✗），
+    界面里只剩「示例机器人」✗（看起来像"我的 bot 都没了"✅）
+
+    所以加一道保险：记住的路径**不存在** → 忽略并清掉这条记忆 ✅
+    （启动脚本现在会显式传 `--config`，所以正常情况下不受旧记忆影响 ✅）
+    """
     value = QSettings(ORG_NAME, APP_NAME).value("config/path", "")
     text = str(value or "").strip()
-    return Path(text) if text else None
+    if not text:
+        return None
+    path = Path(text)
+    if not path.exists():
+        try:
+            settings = QSettings(ORG_NAME, APP_NAME)
+            settings.remove("config/path")
+            settings.sync()
+        except (OSError, RuntimeError):
+            pass
+        return None
+    return path
 
 
 def remember_config_path(path: Path) -> None:

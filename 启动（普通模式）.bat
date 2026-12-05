@@ -63,7 +63,7 @@ if not defined PYW (
 
 echo Using: %PY%
 echo Starting QQBot Launcher (normal mode)...
-start "" "%PYW%" "main.py"
+start "" "%PYW%" "main.py" --config "%~dp0bots_config.json"
 exit /b 0
 
 rem ------------------------------------------------------------
