@@ -234,6 +234,24 @@ def main() -> int:
         # 兜底收尾：早退 / 异常也不留残留进程（真机踩过这个坑）
         close_probe(manager, key)
 
+    print("\n[5] 程序级停止命令（stop_command，真机 2026-12-05）")
+    _cfg = (ROOT / "app" / "config.py").read_text(encoding="utf-8")
+    check("  Program 有 stop_command 字段",
+          "stop_command: str = \"\"" in _cfg)
+    check("  to_dict / from_dict 都带上它",
+          '"stop_command": self.stop_command' in _cfg
+          and 'data.get("stop_command")' in _cfg)
+    check("  有 command_argv_stop（与 command_argv 对称 ✅）",
+          "def command_argv_stop(self, base_dir: Path) -> List[str]:" in _cfg)
+    _pm = (ROOT / "app" / "process_manager.py").read_text(encoding="utf-8")
+    check("  stop() 先跑停止命令，再 taskkill",
+          "_run_stop_command(" in _pm and "_kill_if_running(" in _pm)
+    check("  停止命令跑完等 2 秒再兜底",
+          "QTimer.singleShot(2000, lambda: self._kill_if_running(key, pid))" in _pm)
+    _dlg = (ROOT / "app" / "ui" / "edit_bot_dialog.py").read_text(encoding="utf-8")
+    check("  编辑对话框有「停止命令」输入框",
+          "停止命令：" in _dlg and "stop_command_edit" in _dlg)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

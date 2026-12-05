@@ -829,7 +829,7 @@ python main.py --theme-debug
 ```
 
 字段含义：`role` 决定谁是"主程序"（日志占据大窗格、`[LATEST_JAR]` 一般只给主程序用）；
-`delay` 是启动前等待秒数（后面的程序用来等前面的端口就绪）；`via_shell` 为 `true` 时整条命令
+`delay` 是启动前等待秒数（后面的程序用来等前面的端口就绪）；`stop_command` 是**可选的"优雅停止"命令**（点「停止」时先跑它 ✅，20 秒内没退出再 taskkill 兜底 ✅ —— Tomcat 这类被强杀会留端口的程序用得上）；`via_shell` 为 `true` 时整条命令
 交给 `cmd.exe /c`（`&&`、`|`、`>` 等语法原样生效）；`auto_latest_jar` 为 `true` 时把
 `[LATEST_JAR]` 换成工作目录下最新的 `.jar`。
 

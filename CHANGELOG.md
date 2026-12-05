@@ -4,6 +4,26 @@
 > [`app/version.py`](app/version.py) 要一起改（`tools/check_repo_layout.py` 会断言一致性）。
 > 每条尽量写成「现象 → 根因 → 修法」，方便以后回查。
 
+## 未发布
+
+### 新增
+
+- **程序级「停止命令」`stop_command`**（默认空 ✅ = 老行为）：
+  点「停止」时先执行这条命令（用该程序的 cwd / 环境变量 / `via_shell` 设置 ✅），
+  等 2 秒 ✗ → 进程还在就照旧 `taskkill /T` 兜底 ✅。
+  - 为什么：Tomcat 这类程序被 `taskkill` 强杀时不走 shutdown hook ✗ →
+    偶尔留下 `8005` / `8082` 端口占用 ✗
+  - 编辑程序对话框里新增「停止命令」输入框 ✅（描述里带用法提示）
+  - 白菜实例已配好：`stop_command = stop-bot.bat` ✅
+  - 检查器 `runtime/check_restart_force` 新增 `[5]` 段（字段 / 序列化 /
+    argv / 停止流程 / 界面 五条断言 ✅）
+
+### 变更
+
+- **白菜实例改成新的启动方式**：MariaDB 是 Windows 服务（自动启动 ✅）→
+  配置里删掉了原来的 Redis 程序 ✗；Tomcat 改成 `catalina.bat run`
+  （`JAVA_HOME` / `CATALINA_HOME` / `CATALINA_BASE` 已设 ✅）✅
+
 ## 1.0.4 — 2026-12-05
 
 这一版修了一个**看起来很吓人**的问题：升级后打开管理器，左边只剩一个「示例机器人」，

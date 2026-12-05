@@ -871,6 +871,12 @@ class ProcessManager(QObject):
         self._emit("state_changed", key, self.STATE_STOPPING, "正在停止…")
         self._log(key, "正在停止 {}（PID {}）…".format(entry.display_name, pid or "未知"))
 
+        #  程序级"优雅停止"命令（可选 ✅）
+        #  真机 2026-12-05：Tomcat 直接 taskkill 会绕过 shutdown hook ✗ →
+        #  偶发 8005 / 8082 端口占用 ✗；先跑 catalina.bat stop / stop-bot.bat ✅
+        if self._run_stop_command(key, entry, pid):
+            return True
+
         if os.name == "nt" and pid:
             # 先不加 /F，给程序一次清理自身状态的机会
             self._taskkill_async(key, pid, force=force)
@@ -885,6 +891,66 @@ class ProcessManager(QObject):
         else:
             self._schedule_force_kill(key, pid, max(1000, int(timeout_ms)))
         return True
+
+    def _run_stop_command(self, key: str, entry: "RunningProcess", pid: Optional[int]) -> bool:
+        """跑程序配置的 `stop_command`（异步 ✅）。
+
+        返回 True = 已经交给停止命令处理，调用方不要再 taskkill ✅
+        （停止命令跑完 / 超时后会调用 :meth:`_kill_if_running` 兜底 ✅）
+        """
+        program = getattr(entry, "program_snapshot", None)
+        argv_getter = getattr(program, "command_argv_stop", None)
+        if argv_getter is None:
+            return False
+        base_dir_text = self._base_dir_cache.get(key, "")
+        try:
+            argv = argv_getter(Path(base_dir_text) if base_dir_text else Path("."))
+        except (AttributeError, TypeError, ValueError, OSError):
+            return False
+        if not argv:
+            return False
+
+        self._log(key, "[停止命令] {}".format(" ".join(str(part) for part in argv)))
+        runner = QProcess(self)
+        runner.setProgram(argv[0])
+        if len(argv) > 1:
+            runner.setArguments(argv[1:])
+        if entry.cwd:
+            runner.setWorkingDirectory(entry.cwd)
+        try:
+            env = QProcessEnvironment.systemEnvironment()
+            for name, value in (entry.env or {}).items():
+                env.insert(str(name), str(value))
+            runner.setProcessEnvironment(env)
+        except (AttributeError, RuntimeError):
+            pass
+
+        def _finish(exit_code: int, _status) -> None:
+            self._log(key, "[停止命令] 结束（退出码 {}），等 2 秒看它是否自己退出 ✅".format(exit_code))
+            QTimer.singleShot(2000, lambda: self._kill_if_running(key, pid))
+
+        runner.finished.connect(_finish)
+        runner.start()
+        if not runner.waitForStarted(3000):
+            self._log(key, "[停止命令] 启动失败 ✗ → 改为直接 taskkill ✅")
+            return False
+        QTimer.singleShot(20000, lambda: self._kill_if_running(key, pid))
+        return True
+
+    def _kill_if_running(self, key: str, pid: Optional[int]) -> None:
+        """还在跑就结束它（停止命令的兜底 ✅）。"""
+        entry = self._entries.get(key)
+        if entry is None or not entry.is_running:
+            return
+        if os.name == "nt" and pid:
+            self._taskkill_async(key, pid, force=False)
+            self._schedule_force_kill(key, pid, 4000)
+        else:
+            try:
+                entry.process.terminate()
+            except (RuntimeError, AttributeError):
+                pass
+
 
     def kill(self, key: str) -> bool:
         """强制结束进程树（taskkill /T /F）。"""

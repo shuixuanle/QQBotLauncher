@@ -334,6 +334,19 @@ class ProgramEditor(QWidget):
         self.via_shell_box.toggled.connect(self._on_changed)
         form.addRow("", self.via_shell_box)
 
+        #  可选的"优雅停止"命令（真机 2026-12-05：Tomcat 被 taskkill 强杀会留端口 ✗）
+        self.stop_command_edit = QLineEdit(self.program.stop_command, form_box)
+        self.stop_command_edit.setPlaceholderText(
+            "可选，例如：catalina.bat stop 或 stop-bot.bat（留空 = 直接结束进程）"
+        )
+        self.stop_command_edit.setToolTip(
+            "点「停止」时先执行这条命令（用本程序的工作目录与环境变量 ✅）\n"
+            "执行完等 2 秒，进程还在就照旧 taskkill 兜底 ✅\n"
+            "适用于被强杀时不会做清理的程序（如 Tomcat：8005/8082 端口残留 ✗）"
+        )
+        self.stop_command_edit.textChanged.connect(lambda _text: self._on_changed())
+        form.addRow("停止命令：", self.stop_command_edit)
+
         outer.addWidget(form_box)
 
         # 环境变量
@@ -381,6 +394,7 @@ class ProgramEditor(QWidget):
         program.enabled = bool(self.enabled_box.isChecked())
         program.description = self.description_edit.text().strip()
         program.via_shell = bool(self.via_shell_box.isChecked())
+        program.stop_command = self.stop_command_edit.text().strip()
         return program
 
     def result_program(self) -> Program:

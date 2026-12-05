@@ -393,6 +393,10 @@ class Program:
     #: True 时整条 command 交给命令解释器执行（支持 && 、| 、> 等 cmd 语法，
     #: 例如 chcp 65001 && yarn start）；False 时按 argv 直接启动可执行文件。
     via_shell: bool = False
+    #: 可选的"优雅停止"命令（空 = 老行为：直接 taskkill ✅）
+    #: 真机 2026-12-05：Tomcat 被 taskkill 强杀时不走 shutdown hook ✗ →
+    #: 偶发 8005 / 8082 端口占用 ✗ → 这里先跑 `catalina.bat stop` 之类的命令 ✅
+    stop_command: str = ""
 
     # ---- 序列化 ----
 
@@ -411,6 +415,7 @@ class Program:
             "enabled": bool(self.enabled),
             "description": self.description,
             "via_shell": bool(self.via_shell),
+            "stop_command": self.stop_command,
         }
 
     @classmethod
@@ -435,6 +440,7 @@ class Program:
             args=as_text_list(data.get("args")),
             enabled=as_bool(data.get("enabled"), True),
             description=as_text(data.get("description"), ""),
+            stop_command=as_text(data.get("stop_command"), "").strip(),
             via_shell=as_bool(data.get("via_shell"), False),
         )
 
@@ -540,6 +546,24 @@ class Program:
         # 否则引号会原样进到子进程的 argv（真机事故：`python -c "…"` 的代码
         # 被当成字符串字面量，进程立刻退出码 0、零输出）。详见 strip_arg_quotes。
         return strip_arg_quotes(argv)
+
+    def command_argv_stop(self, base_dir: Path) -> List[str]:
+        """`stop_command` 的 argv（空字符串 → 空列表 ✅）。
+
+        与 `command_argv` 同样的规则：`via_shell` 时交给 cmd.exe /c ✅，
+        路径占位符也一并展开 ✅（cwd 仍然用程序自己的 cwd ✅）
+        """
+        command = (self.stop_command or "").strip()
+        if not command:
+            return []
+        if self.via_shell:
+            #  与启动一致：整条交给 cmd.exe /c ✅
+            if os.name == "nt":
+                shell = os.environ.get("COMSPEC") or DEFAULT_SHELL
+                return [shell, "/c", expand_env(command, self.env)]
+            return ["/bin/sh", "-c", expand_env(command, self.env)]
+        parts = split_command_line(expand_env(command, self.env))
+        return strip_arg_quotes(parts)
 
     def display_command(self, base_dir: Path) -> str:
         """给人看的启动命令（用于日志与对话框预览）。"""
