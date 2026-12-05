@@ -286,6 +286,22 @@ def main() -> int:
     check("  后台窗口不触发按程序重排",
           "if not tab.isVisible():" in _menu)
 
+    print("\n[22] 日志区右键菜单 + 进度条 ANSI 清行（真机 2026-12-05）")
+    _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
+    _prog = (ROOT / "app" / "ui" / "program_widget.py").read_text(encoding="utf-8")
+    check("  日志区右键菜单里有字号三项",
+          "日志字号：{} pt" in _pw
+          and "加大（Ctrl +）" in _pw
+          and "重置为默认字号" in _pw)
+    check("  右键菜单还能复制/清空日志",
+          "复制全部日志" in _pw and "清空该程序日志" in _pw)
+    check("  ANSI 清行/回列序列按覆盖当前行处理",
+          "_ANSI_LINE_RESET" in _prog
+          and "def _ansi_line_reset_to_cr(" in _prog
+          and "_ansi_line_reset_to_cr(content)" in _prog)
+    check("  颜色序列不受影响（只动光标控制那几个）",
+          '"\\x1b[31m"' not in _prog and '"\\x1b[2K"' in _prog)
+
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
 

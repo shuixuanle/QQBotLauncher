@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QAction, QDesktopServices, QFont
+from PyQt6.QtGui import QAction, QCursor, QDesktopServices, QFont
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -704,9 +704,59 @@ class PaneWidget(QWidget):
         self.refresh_title()
         self.activated.emit(self.current_key())
 
-    def _on_view_context_menu(self, _key: str) -> None:
-        """日志区右键：交给 BotTab 统一弹菜单。"""
-        return
+    def _on_view_context_menu(self, key: str) -> None:
+        """日志区右键：复制 / 清空 / 日志字号。
+
+        真机 2026-12-05：字号之前只有 Ctrl +/-/0 与「布局」菜单两处入口，
+        鼠标用户找不到 ✗ —— 这里补一个贴着日志区的右键菜单 ✅。
+        """
+        view = self._views.get(key) if key else None
+        if view is None:
+            view = self._views.get(self.current_key(), None)
+        menu = QMenu(self)
+        try:
+            copy_action = QAction("复制全部日志", menu)
+            copy_action.triggered.connect(
+                lambda: QApplication.clipboard().setText(
+                    (view.editor.toPlainText() if view is not None
+                     and hasattr(view, "editor") else ""))
+            )
+            copy_action.setEnabled(view is not None)
+            menu.addAction(copy_action)
+            clear_action = QAction("清空该程序日志", menu)
+            clear_action.triggered.connect(
+                (lambda: view.clear_log()) if view is not None else (lambda: None))
+            clear_action.setEnabled(view is not None)
+            menu.addAction(clear_action)
+
+            menu.addSeparator()
+            size = 10
+            if view is not None:
+                try:
+                    size = int(view.log_font_size())
+                except (RuntimeError, AttributeError, TypeError, ValueError):
+                    size = 10
+            header = QAction("日志字号：{} pt".format(size), menu)
+            header.setEnabled(False)
+            menu.addAction(header)
+            for label, delta in (("加大（Ctrl +）", 1), ("减小（Ctrl -）", -1)):
+                action = QAction(label, menu)
+                action.setEnabled(view is not None)
+                if view is not None:
+                    action.triggered.connect(
+                        lambda _checked=False, d=delta, v=view: v.set_log_font_size(
+                            int(v.log_font_size()) + d))
+                menu.addAction(action)
+            reset = QAction("重置为默认字号", menu)
+            reset.setEnabled(view is not None)
+            if view is not None:
+                reset.triggered.connect(lambda: view.set_log_font_size(10))
+            menu.addAction(reset)
+            menu.exec(QCursor.pos())
+        except (RuntimeError, AttributeError, TypeError, ValueError):
+            return
+        finally:
+            menu.deleteLater()
 
     def select_program(self, program_id: str) -> bool:
         """切到指定程序的标签（用于左栏单击跳转）。"""

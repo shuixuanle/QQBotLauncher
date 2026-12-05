@@ -119,6 +119,27 @@ def normalize_log_text(text: object) -> str:
     return text + "\n"
 
 
+#: 让终端"回到行首 / 清掉整行"的控制序列 —— 进度条常用（rich、tqdm 的另一种画法）。
+#: 都按"覆盖当前行"处理，否则进度会一行行往下刷 ✗
+_ANSI_LINE_RESET = (
+    "\x1b[2K",   # 清掉整行
+    "\x1b[K",    # 清到行尾（多数情况等价于重画）
+    "\x1b[0K",
+    "\x1b[1G",   # 光标移到第 1 列
+    "\x1b[G",
+)
+
+
+def _ansi_line_reset_to_cr(text: str) -> str:
+    """把"清行 / 回到第 1 列"的 ANSI 序列换成 \\r，交给调用方做覆盖。"""
+    if not text or "\x1b[" not in text:
+        return text
+    for sequence in _ANSI_LINE_RESET:
+        if sequence in text:
+            text = text.replace(sequence, "\r")
+    return text
+
+
 def normalize_raw_text(text: object) -> str:
     """"搬运级"规范化：解码 + 统一换行，**不**补结尾换行、不删结尾空行。
 
@@ -578,6 +599,9 @@ class ProgramWidget(QWidget):
         content = normalize_log_text(text)
         if not content:
             return
+        #  进度条的另一种画法（rich 之类）：用 ANSI **清行 / 回到第 1 列** 原地重画，
+        #  没有 \r。这里把这几个光标控制序列也当成"覆盖当前行"（真机 2026-12-05）✅
+        content = _ansi_line_reset_to_cr(content)
 
         # 记录追加前是否贴底，避免插入过程中触发滚动判断
         stick = self._auto_scroll or self.is_at_bottom()
