@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 #: 与仓库根 `VERSION` 文件保持一致（check_repo_layout 会断言）
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 #: 展示用：窗口标题里写成 `QQBot启动管理器 v1.0.1`
 VERSION_PREFIX = "v"
