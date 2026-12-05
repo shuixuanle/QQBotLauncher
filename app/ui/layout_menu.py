@@ -551,8 +551,15 @@ class LayoutMenuMixin:
         if not program_id:
             return
         kind = target.layout_kind()
+        #  F3（真机 2026-12-05）：正在**套用某个程序的布局**时，禁止把"当前这套排版"
+        #  写进 kind/tree —— 否则重建触发的 layoutChanged 会把 A 的排版写到当前焦点
+        #  （常常是主程序）名下 ✗ → "各程序配置互相覆盖" ✅
+        #  比例（sizes）仍然照写：它只影响当前程序自己的窗格 ✅
+        write_kind = not self._applying_program_layout
         try:
-            if kind == layout_model.KIND_CUSTOM:
+            if not write_kind:
+                pass
+            elif kind == layout_model.KIND_CUSTOM:
                 self._settings.setValue(
                     layout_model.settings_program_tree_key(bot_id, program_id),
                     layout_model.tree_to_json(target.layout_tree()))

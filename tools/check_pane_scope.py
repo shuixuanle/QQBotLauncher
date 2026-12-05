@@ -159,9 +159,10 @@ def main() -> int:
     check("  布局菜单把「左栏高亮的程序」传下去",
           "_single_layout_program(bot_id)" in _menu
           and "_nav_selected_program_key()" in _menu)
-    check("  重建时沿用记住的那个程序（不是总回主程序）",
-          "if self._layout_kind == layout_model.KIND_SINGLE:" in _tab
-          and "anchor = focus_id" in _tab)
+    #  F2（2026-12-05）：重建也以"当前焦点程序"为准，不再固定主程序 ✗
+    check("  重建/模板渲染都以当前焦点程序为准（不固定主程序）",
+          'anchor = self._program_of_key(self._focused_key) or self._primary_program_id()' in _tab
+          and "chosen = self._program_of_key(self._focused_key) or self._primary_program_id()" in _tab)
 
     print("\n[11] 布局入口：还原到顶部控制条，功能按「左栏高亮的程序」（真机 2026-10-23 最终）")
     _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
@@ -317,6 +318,10 @@ def main() -> int:
           and "self._remember_tree_for(bot_id, previous, tab)" in _menu)
     #  ⚠️ 2026-12-05 回归：一度"有树就按树恢复" ✗ → 过期树把布局合并成 1 个窗格。
     #  现在树只在 kind == custom 时使用；断言按这个写 ✅
+    check("  套用期间不写 kind/tree（防互相覆盖）",
+          "write_kind = not self._applying_program_layout" in _menu)
+    check("  旧的 _single_anchor 分支已删除",
+          "_single_anchor" not in (ROOT / "app" / "ui" / "bot_tab.py").read_text(encoding="utf-8"))
     check("  树只在 kind == custom 时使用（过期树不能盖过模板）",
           "if kind == layout_model.KIND_CUSTOM:" in _menu
           and "if tree is not None:\n                    tab.apply_layout_tree(tree, notify=False)" in _menu)

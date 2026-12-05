@@ -221,9 +221,6 @@ class BotTab(QWidget):
         self._tree: PaneNode = PaneNode.pane()
         #: 布局模板名（用户显式选择过才有值；None 表示"按默认推导"）
         self._layout_kind: Optional[str] = None
-        #: 单窗格当前显示的程序 id（set_layout 选定 → 重建时照它画；
-        #:   真机 2026-10-23 反馈「有反应但跳转失败」：重建时又按旧焦点算了一遍 ✗）
-        self._single_anchor: str = ""
         #: 节点路径（id(node) -> "h0/v1"）
         self._node_paths: Dict[int, str] = {}
         #: 路径 -> 比例（QSettings 保存/恢复用）
@@ -417,7 +414,8 @@ class BotTab(QWidget):
         if (kind or "").strip() == layout_model.KIND_SINGLE:
             kind = layout_model.KIND_TABS
         program_ids = [program.id for program in self._programs_in_order()]
-        chosen = self._primary_program_id()
+        #  F2（真机 2026-12-05）：模板渲染默认以**当前焦点程序**为准（不再默认主程序 ✗）
+        chosen = self._program_of_key(self._focused_key) or self._primary_program_id()
         if kind == layout_model.KIND_SINGLE:
             candidate = program_id
             if not candidate:
@@ -425,11 +423,9 @@ class BotTab(QWidget):
                 candidate = self._key_to_program.get(key) if key else ""
             if candidate in program_ids:
                 chosen = candidate
-        if kind == layout_model.KIND_SINGLE and chosen:
-            #  记下来：下面的 _rebuild_panes 用它，别再去猜当前焦点
-            self._single_anchor = chosen
         tree = layout_model.build_tree(kind, program_ids, chosen)
-        return self._apply_tree(tree, kind=kind, notify=notify)
+        return self._apply_tree(tree, kind=kind, notify=notify,
+                                anchor_program=chosen)
 
     def apply_layout_tree(self, node: Optional[PaneNode], notify: bool = True) -> bool:
         """直接套一棵布局树（custom 布局），会先与程序列表对账。"""
@@ -594,22 +590,72 @@ class BotTab(QWidget):
             pass
         return result
 
-    def _apply_tree(self, tree: PaneNode, kind: str = "", notify: bool = True) -> bool:
-        """套用布局树：保存旧比例 -> 重建界面 -> 恢复比例 -> 发信号。"""
+    def _apply_tree(self, tree: PaneNode, kind: str = "", notify: bool = True,
+                    anchor_program: str = "") -> bool:
+        """套用布局树：保存旧比例 -> 重建界面 -> 恢复比例 -> 恢复焦点 -> 发信号。
+
+        **F1（真机 2026-12-05）**：重建**不会**再把焦点拽回"第一个程序"。
+        原来那样做（`self._focused_key = self._order[0]`）会导致：
+          重建 → 焦点变成主程序 → layoutChanged → 把当前排版写进**主程序**的偏好
+          → 于是"各程序配置互相覆盖、以主程序为主" ✗
+        新规则：
+          · 原来聚焦的程序**还在新树里** → 保持 ✅
+          · 不在 → 用本次选定的 `anchor_program`（模板渲染的目标程序）✅
+          · 都没有 → 才退回第一个 ✅
+        """
         self._capture_pane_sizes()
+        keep_key = self._focused_key
+        keep_program = self._program_of_key(keep_key) if keep_key else ""
         self._tree = tree
         self._layout_kind = (kind or "").strip() or None
         self._rebuild_panes()
         self._apply_pane_sizes()
         QTimer.singleShot(0, self._apply_pane_sizes)
         if self._focused_key not in self._views:
-            self._focused_key = self._order[0] if self._order else ""
+            present = self._present_programs()
+            target = ""
+            if keep_program and keep_program in present:
+                target = keep_program
+            elif anchor_program and anchor_program in present:
+                target = anchor_program
+            key = self._key_of_program(target) if target else ""
+            if not key:
+                key = self._order[0] if self._order else ""
+            self._focused_key = key
         if self._focused_key:
             self._set_focus(self._focused_key, notify=False)
         self.refresh_statuses()
         if notify:
             self.layoutChanged.emit(self.layout_kind())
         return True
+
+    # ------------------------------------------------------------------
+    # 小工具（F1 用）
+    # ------------------------------------------------------------------
+
+    def _program_of_key(self, key: str) -> str:
+        """manager key → program id（拿不到返回空串）。"""
+        try:
+            return self._key_to_program.get(key, "")
+        except (RuntimeError, AttributeError):
+            return ""
+
+    def _key_of_program(self, program_id: str) -> str:
+        """program id → 已有的 manager key（找不到返回空串）。"""
+        if not program_id:
+            return ""
+        for key, value in self._key_to_program.items():
+            if value == program_id and key in self._views:
+                return key
+        return ""
+
+    def _present_programs(self) -> set:
+        """当前视图里**真的有**的那些 program id（重建后用它判断焦点还在不在）。"""
+        try:
+            return {self._key_to_program[key] for key in self._views
+                    if key in self._key_to_program}
+        except (RuntimeError, AttributeError):
+            return set()
 
     # ------------------------------------------------------------------
     # 构建界面
@@ -836,15 +882,10 @@ class BotTab(QWidget):
         elif self._layout_kind is not None:
             #  「单窗格」要记住上次看的是哪个程序（用当前焦点，没有就主程序）——
             #  真机 2026-10-23："每个程序都会记忆上一次使用时的布局"。
-            anchor = self._primary_program_id()
-            if self._layout_kind == layout_model.KIND_SINGLE:
-                #  优先用 set_layout 选定的那个（真机 2026-10-23「有反应但跳转失败」）
-                focus_id = getattr(self, "_single_anchor", "")
-                if focus_id not in program_ids:
-                    key = self.focused_program()
-                    focus_id = self._key_to_program.get(key) if key else ""
-                if focus_id in program_ids:
-                    anchor = focus_id
+            #  F2：重建时也以"当前焦点程序"为准（不再固定主程序 ✗）
+            anchor = self._program_of_key(self._focused_key) or self._primary_program_id()
+            if anchor not in program_ids:
+                anchor = self._primary_program_id()
             tree = layout_model.build_tree(self._layout_kind, program_ids, anchor)
         else:
             tree = layout_model.build_default_tree(program_ids, self._primary_program_id())
