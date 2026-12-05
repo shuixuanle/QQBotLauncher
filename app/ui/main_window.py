@@ -2341,6 +2341,36 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
         self.refresh_status()
         return True
 
+    def move_program(self, bot_id: str, program_key: str, offset: int) -> bool:
+        """在配置里调整**程序**顺序（左栏右键上移/下移用）。
+
+        真机 2026-12-05：同实例内各程序平级 ✅ —— 顺序就是用户排的顺序，
+        左栏、窗格顺序、启动顺序都跟着它走 ✅
+        """
+        bot = self.config.get_bot(bot_id)
+        if bot is None:
+            return False
+        #  program_key 形如 "<bot_id>:<program_id>"（见 config.build_manager_key）
+        program_id = (program_key or "").split(":")[-1]
+        if not bot.move_program(program_id, offset):
+            return False
+        try:
+            if self.config.save():
+                pass
+        except (TypeError, ValueError):
+            pass
+        #  顺序变了 → 已打开的窗口按新顺序重排（保持当前焦点 ✅）
+        tab = self.tab_for(bot_id)
+        if tab is not None:
+            try:
+                kind = tab.layout_kind()
+                if kind and kind != "custom":
+                    tab.set_layout(kind, notify=True)
+            except (RuntimeError, AttributeError):
+                pass
+        self._refresh_nav()
+        return True
+
     def move_bot_up(self, bot_id: str) -> bool:
         """上移一个机器人在配置中的位置。"""
         return self.move_bot(bot_id, -1)

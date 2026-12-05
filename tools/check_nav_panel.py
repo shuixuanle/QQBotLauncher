@@ -142,6 +142,15 @@ def main() -> int:
           "return list(status.program_names.keys())" in _nav)
     check("  tooltip 不再分「主程序/副程序」等级",
           "与同实例的其它程序同级" in _nav)
+    #  真机 2026-12-05：sort_programs 会把用户排好的顺序排回去 ✗ → 必须是空操作；
+    #  左栏"上移/下移"选中的是程序行时要移动**程序**（不是 bot）✅
+    _cfg = (ROOT / "app" / "config.py").read_text(encoding="utf-8")
+    check("  sort_programs 不再按 role 重排（保留用户顺序）",
+          "def sort_programs(self) -> None:" in _cfg
+          and "self.programs.sort(key=lambda item: 0 if item.role == ROLE_PRIMARY else 1)" not in _cfg)
+    check("  程序行可以上移/下移（move_program）",
+          "def move_program(self, program_id: str, offset: int) -> bool:" in _cfg
+          and "self.move_program(bot_id, program_key, offset)" in _nav)
 
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0

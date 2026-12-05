@@ -1085,10 +1085,17 @@ class NavPanelMixin:
             self.close_bot_window(bot_id, confirm=False)
         elif action == "remove":
             self.remove_bot(bot_id, ask=True)
-        elif action == "up":
-            self.move_bot_up(bot_id)
-        elif action == "down":
-            self.move_bot_down(bot_id)
+        elif action in ("up", "down"):
+            #  ② 真机 2026-12-05：原来无论选中的是程序还是 bot，都只移动 **bot** ✗
+            #  → "bot 实例下的各程序无法调整位置" ✅
+            #  现在：选中程序行 → 移动程序 ✅；选中 bot 行 → 移动 bot ✅
+            offset = -1 if action == "up" else 1
+            if program_key:
+                self.move_program(bot_id, program_key, offset)
+            elif action == "up":
+                self.move_bot_up(bot_id)
+            else:
+                self.move_bot_down(bot_id)
         elif action == "open_dir" and bot is not None:
             for program in bot.programs:
                 path = program.working_dir(self.config.base_dir)

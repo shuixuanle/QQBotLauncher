@@ -760,8 +760,28 @@ class Bot:
         return False
 
     def sort_programs(self) -> None:
-        """主程序排前面，其次按原有顺序，保证启动顺序可预期。"""
-        self.programs.sort(key=lambda item: 0 if item.role == ROLE_PRIMARY else 1)
+        """**不再重排** —— 保留用户排的顺序。
+
+        真机 2026-12-05：原来这里把"主程序"排到最前 ✗，导致
+          ① 用户在左栏调好的顺序被它排回去 ✗（"各程序无法调整位置"）
+          ② 排第一个的程序总是占上位/左位 ✗（"以该实例下最上面的程序为主"）
+        按确认的模型（同实例内各程序**等级一致**、谁上谁下由用户决定 ✅），
+        这里改成空操作；role 只表示"打开窗口时默认先显示谁" ✅
+        """
+        return None
+
+    def move_program(self, program_id: str, offset: int) -> bool:
+        """按 offset 调整程序顺序（-1 上移 / +1 下移），供左栏右键用 ✅"""
+        ids = [program.id for program in self.programs]
+        if program_id not in ids:
+            return False
+        index = ids.index(program_id)
+        new_index = index + int(offset)
+        if new_index < 0 or new_index >= len(self.programs):
+            return False
+        program = self.programs.pop(index)
+        self.programs.insert(new_index, program)
+        return True
 
     def base_dir(self, fallback: Optional[Path] = None) -> Path:
         """机器人级基准目录：优先 working_dir，其次 fallback。"""

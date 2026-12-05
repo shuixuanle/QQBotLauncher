@@ -296,7 +296,23 @@ class LayoutMenuMixin:
         except (TypeError, ValueError):
             return False
         if not kind:
-            return False
+            #  ④ 真机 2026-12-05：目标程序**没存过**偏好时，原来直接返回 ✗ →
+            #  界面就停在"别的程序那套排版"（看起来"以最上面的程序为主" ✗）。
+            #  按确认的模型：到它这儿就把它抬到首位 ✅ → 用当前模板 + 新 anchor 重排 ✅
+            try:
+                current_kind = tab.layout_kind()
+            except (RuntimeError, AttributeError):
+                current_kind = ""
+            if not current_kind or current_kind == layout_model.KIND_CUSTOM:
+                return False
+            self._applying_program_layout = True
+            try:
+                tab.set_layout(current_kind, notify=False, program_id=program_id)
+                return True
+            except (RuntimeError, AttributeError, TypeError, ValueError):
+                return False
+            finally:
+                self._applying_program_layout = False
         try:
             current = tab.layout_kind()
         except (RuntimeError, AttributeError):
