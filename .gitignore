@@ -44,6 +44,9 @@ build/version_info.txt
 bots_config.json
 bots_config.json.bak
 bots_config.json.bak*
+#  config 损坏时 load_config 会自动存一份 <名字>.broken-<时间戳>（2026-12-05）
+*.broken-*
+__pycache__/
 bots_config.local.json
 
 # ---------------------------------------------------------------------------
