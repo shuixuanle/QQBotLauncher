@@ -144,6 +144,7 @@ from app.ui import theme as theme_tokens  # noqa: E402
 ORG_NAME = "QQBotLauncher"
 APP_NAME = "QQBot启动管理器"
 #  版本号（唯一来源在仓库根 VERSION；见 app/version.py 的说明）
+from app.version import code_timestamp as _code_timestamp  # noqa: E402
 from app.version import version_text as _version_text  # noqa: E402
 
 APP_TITLE = "{} {}".format(APP_NAME, _version_text())
@@ -1718,6 +1719,9 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
             "  ●  运行中        ◐  启动中 / 停止中 / 部分运行\n"
             "  ○  未运行        !  异常（启动失败或非 0 退出）\n"
             "  ［2/3］＝ 该机器人 3 个程序中有 2 个在运行\n"
+            "  代码版本：QQBot启动管理器 " + _version_text()
+            + "　（代码时间戳 " + _code_timestamp() + "）\n"
+            "  —— 重启管理器后这行会变；没变说明旧进程还开着 ✅\n"
             "  （不再用 ★ 标主程序：同一实例内各程序平级，顺序由你在左栏上移/下移决定）\n"
             "  角色的作用只剩一个：打开窗口时默认先显示「主程序」那个 ✅\n\n"
             "【常用快捷键】\n"

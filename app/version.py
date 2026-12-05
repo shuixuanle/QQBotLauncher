@@ -40,3 +40,29 @@ def version_tuple() -> tuple:
     while len(parts) < 3:
         parts.append(0)
     return tuple(parts) + (0,)
+
+
+def code_timestamp() -> str:
+    """程序目录下 .py 的**最新修改时间**（用来确认"当前跑的是哪份代码"）。
+
+    真机 2026-12-05：改完代码重启后仍像旧行为 ✗ —— 因为管理器**本体**没退出，
+    Python 进程里还是旧模块 ✅。有了这个时间戳，打开「帮助 → 关于」一眼就能看出
+    加载的是不是最新的 ✅
+    """
+    import datetime
+    import sys
+    from pathlib import Path as _Path
+
+    try:
+        root = _Path(__file__).resolve().parent
+        newest = max(
+            (item.stat().st_mtime for item in root.rglob("*.py")
+             if "__pycache__" not in item.parts),
+            default=0.0,
+        )
+        if not newest:
+            return "未知"
+        stamp = datetime.datetime.fromtimestamp(newest)
+        return stamp.strftime("%Y-%m-%d %H:%M:%S")
+    except (OSError, ValueError):
+        return "未知"
