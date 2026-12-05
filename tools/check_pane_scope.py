@@ -354,8 +354,19 @@ def main() -> int:
     _func = _pw[_start:_pw.find("\ndef ", _start + 10)] if _start >= 0 else ""
     check("  按 splitter 子项索引遍历",
           "for index in range(host.count()):" in _func)
-    check("  不再用 findChildren（顺序不保证）",
-          "findChildren(" not in _func)
+
+    #  只看**代码行**：文档字符串里会提到 findChildren（说明为什么不用它）✗
+    _code_lines, _in_doc = [], False
+    for _line in _func.splitlines():
+        _stripped = _line.strip()
+        if _stripped.count('"""') == 1:
+            _in_doc = not _in_doc
+            continue
+        if _in_doc or _stripped.startswith("#"):
+            continue
+        _code_lines.append(_stripped)
+    check("  代码里不再用 findChildren（Qt 不保证顺序）",
+          not any("findChildren(" in line for line in _code_lines))
 
     print("\n结果：", "全部通过" if not failures else "失败项 = {}".format(failures))
     return 1 if failures else 0
