@@ -64,6 +64,77 @@ def info(label: str, value) -> None:
     print("  {:<28} {}".format(label, value))
 
 
+def candidate_pythons() -> list:
+    """这台机器上可能装了 PyQt6 + PyInstaller 的解释器（按"最可能"排序）。
+
+    真机 2026-12-05：PATH 上的 `python` 是 Inkscape 自带的（没有 PyQt6 ✗），
+    用户先后试了 python / py -3.13 都失败 —— 而真正能打包的是 3.14 那个 ✓。
+    所以这里照启动脚本的顺序找一遍，直接告诉他用哪个 ✅
+    """
+    folders = []
+    local = os.environ.get("LOCALAPPDATA", "")
+    if local:
+        base = Path(local) / "Programs" / "Python"
+        try:
+            if base.is_dir():
+                folders.extend(sorted(base.glob("Python3*"), reverse=True))
+        except OSError:
+            pass                    # 沙箱/权限不足时跳过（提示是尽力而为 ✅）
+    try:
+        folders.extend(sorted(Path("C:\\").glob("Python3*"), reverse=True))
+    except OSError:
+        pass
+    # PATH 上的 python.exe（排在最后：多半是别的软件自带的）
+    try:
+        where = shutil.which("python")
+    except (OSError, ValueError):
+        where = None
+    if where:
+        folders.append(Path(where).parent)
+
+    found, seen = [], set()
+    for folder in folders:
+        exe = Path(folder) / "python.exe"
+        key = str(exe).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if not exe.exists():
+                continue
+        except OSError:
+            continue
+        found.append(exe)
+    return found
+
+
+def can_build_with(exe: Path) -> bool:
+    """这个解释器是否同时有 PyQt6 与 PyInstaller（用它跑一句 python -c 判断）。"""
+    try:
+        proc = subprocess.run(
+            [str(exe), "-c", "import PyQt6, PyInstaller"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=60, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return proc.returncode == 0
+
+
+def suggest_builder() -> None:
+    """当前解释器不能打包时，直接指出这台机器上该用哪个 ✅"""
+    print("\n  正在找这台机器上能打包的解释器（需要有 PyQt6 + PyInstaller）…")
+    for exe in candidate_pythons():
+        if Path(exe) == Path(sys.executable):
+            continue
+        if can_build_with(exe):
+            print("  >>> 用它跑（复制下面这一整行）：")
+            print('      "{}" tools\\build_exe.py'.format(exe))
+            return
+    print("  没找到现成的：请给**同一个**解释器装齐依赖 ✅")
+    print("      <那个 python.exe> -m pip install PyQt6 pyinstaller")
+
+
 def read_version() -> str:
     """从仓库根 `VERSION` 读版本号（读不到/格式不对返回空串）。"""
     try:
@@ -220,6 +291,9 @@ def preflight() -> None:
         pyi_ok = False
         pyi_version = "未安装：pip install pyinstaller"
     check("PyInstaller 可用", pyi_ok, pyi_version)
+
+    if not (pyqt_ok and pyi_ok):
+        suggest_builder()
 
     check("普通模式 spec 存在", SPEC_NORMAL.exists(), str(SPEC_NORMAL))
     check("管理员模式 spec 存在", SPEC_ADMIN.exists(), str(SPEC_ADMIN))
