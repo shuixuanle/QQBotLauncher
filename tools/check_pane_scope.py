@@ -295,6 +295,11 @@ def main() -> int:
           and "重置为默认字号" in _pw)
     check("  右键菜单还能复制/清空日志",
           "复制全部日志" in _pw and "清空该程序日志" in _pw)
+    #  真机 2026-12-05：右键点在日志文本区内部时，弹的是 QPlainTextEdit 自带的
+    #  Copy/Select All 菜单 ✗ —— 必须把编辑器自己的右键也接管掉 ✅
+    check("  编辑器内部的右键也被接管（否则弹出默认菜单）",
+          "self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)" in _pw
+          and "def _on_editor_context_menu(" in _pw)
     check("  ANSI 清行/回列序列按覆盖当前行处理",
           "_ANSI_LINE_RESET" in _prog
           and "def _ansi_line_reset_to_cr(" in _prog

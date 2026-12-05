@@ -148,6 +148,18 @@ class BotLogView(ProgramWidget):
         self.program_key = program_key
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self._on_context_menu)
+        #  真机 2026-12-05：右键点在**日志文本区内部**时，弹出来的是 QPlainTextEdit
+        #  **自带的默认菜单**（Copy / Select All）✗ —— 它把事件吃掉了，我们自己的菜单
+        #  根本没机会出现 ✅。所以编辑器本身也改成自定义菜单，统一走 _on_context_menu。
+        try:
+            self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
+        except (RuntimeError, AttributeError):
+            pass
+
+    def _on_editor_context_menu(self, _pos) -> None:
+        """编辑器内部的右键：等价于在日志区右键（坐标用鼠标当前位置）。"""
+        self.contextMenuRequested.emit(self.program_key)
 
     def _on_context_menu(self, pos) -> None:
         #  延迟 import：BotTab 在 bot_tab.py 里，而 bot_tab 反过来 import 本模块，
