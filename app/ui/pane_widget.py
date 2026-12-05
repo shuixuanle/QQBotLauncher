@@ -614,10 +614,18 @@ class PaneWidget(QWidget):
         label.show()
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # noqa: N802 (Qt 命名)
-        """点击日志编辑器时把焦点切到本窗格。"""
+        """点击日志编辑器时把焦点切到本窗格 —— **仅左键** ✅
+
+        真机 2026-12-05：这里原来对**任何按键**都发 activated ✗ ——
+        右键点日志区也会先"跳转"✗ → 触发按程序重排 ✗ → 视图重建 ✗ →
+        右键菜单落空 ✗（所以"单次右键失效、点两下却可以" ✅）
+        """
         try:
             if event.type() == QEvent.Type.MouseButtonPress:
-                self.activated.emit(self.current_key())
+                getter = getattr(event, "button", None)
+                pressed = getter() if callable(getter) else None
+                if pressed == Qt.MouseButton.LeftButton:
+                    self.activated.emit(self.current_key())
         except (AttributeError, RuntimeError):
             return False
         return super().eventFilter(obj, event)

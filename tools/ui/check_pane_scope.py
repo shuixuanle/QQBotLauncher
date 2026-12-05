@@ -371,9 +371,15 @@ def main() -> int:
 
     print("\n[25] 右键不跳转 / 展示模式不污染正常偏好（真机 2026-12-05）")
     _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")
-    check("  PaneWidget 只在左键时发 activated（右键不跳转）",
+    check("  PaneWidget.mousePressEvent 只在左键时发 activated",
           "if event.button() == Qt.MouseButton.LeftButton:" in _pw
           and "self.activated.emit(self.current_key())" in _pw)
+    #  真机 2026-12-05：漏了 eventFilter（右键点日志编辑器也会跳转 ✗）
+    _start = _pw.find("def eventFilter(")
+    _filter = _pw[_start:_pw.find("\n    def ", _start + 10)] if _start >= 0 else ""
+    check("  eventFilter 也只在左键时发 activated（右键点日志区不跳转）",
+          "Qt.MouseButton.LeftButton" in _filter
+          and "self.activated.emit(self.current_key())" in _filter)
     _mw = (ROOT / "app" / "ui" / "main_window.py").read_text(encoding="utf-8")
     _prog = (ROOT / "app" / "ui" / "program_widget.py").read_text(encoding="utf-8")
     check("  QSettings 支持 profile 后缀（settings_app_name）",
