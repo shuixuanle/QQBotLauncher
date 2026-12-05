@@ -13,6 +13,7 @@
     python main.py                       # 正常启动
     python main.py --config D:\\x.json    # 指定配置文件
     python main.py --theme dark          # 临时用深色界面（不写入偏好）
+    python main.py --log-font-size 13    # 本次启动的日志字号（不写入偏好）
     python main.py --theme light --palette   # 强制浅色，并改用自己的调色板
     python main.py --doctor              # 体检：导入所有模块、检查未定义名字，然后退出
     python main.py --nav-debug           # 开启左侧列表时序诊断（写 nav_debug.log）
@@ -199,6 +200,25 @@ def parse_args(argv: Sequence[str]) -> StartupArgs:
             continue
         if item.startswith("--theme=") or item.startswith("--appearance="):
             theme = theme_tokens.normalize_mode(item.split("=", 1)[1])
+            index += 1
+            continue
+        if item == "--log-font-size":
+            if index + 1 >= len(args):
+                raise SystemExit("--log-font-size 需要跟一个数字（8~24）")
+            size_text = args[index + 1]
+            try:
+                size_value = max(8, min(24, int(size_text)))
+            except ValueError:
+                raise SystemExit("--log-font-size 的值要是一个整数（8~24）")
+            os.environ["QQBOT_LOG_FONT"] = str(size_value)
+            index += 2
+            continue
+        if item.startswith("--log-font-size="):
+            try:
+                size_value = max(8, min(24, int(item.split("=", 1)[1])))
+            except ValueError:
+                raise SystemExit("--log-font-size 的值要是一个整数（8~24）")
+            os.environ["QQBOT_LOG_FONT"] = str(size_value)
             index += 1
             continue
         if item == "--palette":

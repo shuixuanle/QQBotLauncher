@@ -211,7 +211,17 @@ def _log_font_settings():
 
 
 def load_log_font_size() -> int:
-    """读上次的字号（越界/读不到都回到默认）。"""
+    """读上次的字号（越界/读不到都回到默认）。
+
+    优先级：环境变量 `QQBOT_LOG_FONT`（`--log-font-size` 临时指定 ✅，不写偏好 ✗）
+            > QSettings 里记住的值 ✅ > 默认 10。
+    """
+    override = os.environ.get("QQBOT_LOG_FONT", "").strip()
+    if override:
+        try:
+            return max(LOG_FONT_MIN, min(LOG_FONT_MAX, int(override)))
+        except ValueError:
+            pass
     settings = _log_font_settings()
     if settings is None:
         return LOG_FONT_DEFAULT

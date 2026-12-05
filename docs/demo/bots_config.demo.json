@@ -9,7 +9,7 @@
       "id": "demo_bot_1",
       "name": "演示机器人 A",
       "qq": "",
-      "working_dir": ".",
+      "working_dir": "../..",
       "enabled": true,
       "auto_start": false,
       "description": "展示用：三个程序各打一种日志（彩色转述 / 进度条 / 混合），不连 QQ、不建数据库。",
@@ -18,7 +18,7 @@
           "id": "demo_chat",
           "name": "聊天日志",
           "role": "primary",
-          "cwd": ".",
+          "cwd": "../..",
           "command": "python",
           "env": {
             "PYTHONIOENCODING": "utf-8",
@@ -36,7 +36,7 @@
           "id": "demo_progress",
           "name": "进度条演示",
           "role": "secondary",
-          "cwd": ".",
+          "cwd": "../..",
           "command": "python",
           "env": {
             "PYTHONIOENCODING": "utf-8",
@@ -54,7 +54,7 @@
           "id": "demo_mixed",
           "name": "混合日志",
           "role": "secondary",
-          "cwd": ".",
+          "cwd": "../..",
           "command": "python",
           "env": {
             "PYTHONIOENCODING": "utf-8",
@@ -74,7 +74,7 @@
       "id": "demo_bot_2",
       "name": "演示机器人 B",
       "qq": "",
-      "working_dir": ".",
+      "working_dir": "../..",
       "enabled": true,
       "auto_start": false,
       "description": "只有一个程序，展示单程序实例的排版。",
@@ -83,7 +83,7 @@
           "id": "demo_single",
           "name": "单独一个程序",
           "role": "primary",
-          "cwd": ".",
+          "cwd": "../..",
           "command": "python",
           "env": {
             "PYTHONIOENCODING": "utf-8",

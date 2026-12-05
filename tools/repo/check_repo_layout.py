@@ -259,6 +259,11 @@ def check_version() -> None:
     `CHANGELOG.md`），只要有一处忘了改，用户就会看到"窗口写 1.0.1、exe 属性写 1.0.0"这种
     怪现象 ✗。这条检查就是逼自己改全。
     """
+    print("\n[5.5] 展示模式的文件都在（截图用 ✅）")
+    for rel in ("启动（展示模式）.bat", "docs/demo/bots_config.demo.json",
+                "docs/demo/demo_log.py", "docs/demo/README.md"):
+        check("  {}".format(rel), (ROOT / rel).exists())
+
     print("\n[6] 版本号处处一致")
     root_version = version_text_of(ROOT / "VERSION", r"(?m)^\s*(\d+\.\d+\.\d+)\s*$")
     check("VERSION 存在且是 x.y.z", bool(root_version), root_version or "读不到")
