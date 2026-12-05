@@ -160,9 +160,17 @@ def main() -> int:
           "_single_layout_program(bot_id)" in _menu
           and "_nav_selected_program_key()" in _menu)
     #  F2（2026-12-05）：重建也以"当前焦点程序"为准，不再固定主程序 ✗
-    check("  重建/模板渲染都以当前焦点程序为准（不固定主程序）",
-          'anchor = self._program_of_key(self._focused_key) or self._primary_program_id()' in _tab
-          and "chosen = self._program_of_key(self._focused_key) or self._primary_program_id()" in _tab)
+    #  2026-12-05：显式传入的 program_id 必须**优先**（大坑：之前被忽略 ✗ →
+    #  标签页标题/上下分屏的首格都不是你点的那个程序 ✅）
+    check("  显式 program_id 优先（不再被忽略）",
+          "if program_id and program_id in program_ids:" in _tab
+          and 'chosen = program_id' in _tab)
+    check("  重建时以当前焦点程序为 anchor（不固定主程序）",
+          'anchor = self._program_of_key(self._focused_key) or self._primary_program_id()' in _tab)
+    _layout = (ROOT / "app" / "layout.py").read_text(encoding="utf-8")
+    check("  建树后把 anchor 设为它所在窗格的当前标签",
+          "def _focus_anchor_pane(" in _layout
+          and "pane.current = anchor_id" in _layout)
 
     print("\n[11] 布局入口：还原到顶部控制条，功能按「左栏高亮的程序」（真机 2026-10-23 最终）")
     _pw = (ROOT / "app" / "ui" / "pane_widget.py").read_text(encoding="utf-8")

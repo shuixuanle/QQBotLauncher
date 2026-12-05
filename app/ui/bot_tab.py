@@ -414,16 +414,26 @@ class BotTab(QWidget):
         if (kind or "").strip() == layout_model.KIND_SINGLE:
             kind = layout_model.KIND_TABS
         program_ids = [program.id for program in self._programs_in_order()]
-        #  F2（真机 2026-12-05）：模板渲染默认以**当前焦点程序**为准（不再默认主程序 ✗）
-        chosen = self._program_of_key(self._focused_key) or self._primary_program_id()
-        if kind == layout_model.KIND_SINGLE:
-            candidate = program_id
-            if not candidate:
-                key = self.focused_program()
-                candidate = self._key_to_program.get(key) if key else ""
-            if candidate in program_ids:
-                chosen = candidate
+        #  ⚠️ 真机 2026-12-05（两个 bug 的共同根因）：
+        #  原来 `chosen` 只取「焦点 / 配置第一个」，**传进来的 program_id 被忽略** ✗ ——
+        #  · 点 GPT-SoVITS 选标签页 → 窗格标题还是第一个（Ollama）✗
+        #  · 点绘图中转选「上下分屏（当前程序在上）」→ 它在**下格** ✗
+        #  现在：**显式传入的 program_id 优先** ✅；没有才退回焦点 → 第一个 ✅
+        chosen = ""
+        if program_id and program_id in program_ids:
+            chosen = program_id
+        if not chosen:
+            chosen = self._program_of_key(self._focused_key) or ""
+        if chosen not in program_ids:
+            chosen = self._primary_program_id() or (program_ids[0] if program_ids else "")
         tree = layout_model.build_tree(kind, program_ids, chosen)
+        #  再把"这个程序所在窗格"的当前标签指向它 ✅
+        #  （标签页模式 / 多程序窗格：标题与高亮都要落在他点的那一个 ✅）
+        if chosen:
+            for pane in tree.panes():
+                if chosen in pane.programs:
+                    pane.current = chosen
+                    break
         return self._apply_tree(tree, kind=kind, notify=notify,
                                 anchor_program=chosen)
 

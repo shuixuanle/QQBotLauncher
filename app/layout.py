@@ -580,6 +580,33 @@ def build_tree(
     program_ids: Sequence[str],
     primary_id: Optional[str] = None,
 ) -> PaneNode:
+    tree = _build_tree_raw(kind, program_ids, primary_id)
+    _focus_anchor_pane(tree, primary_id)
+    return tree
+
+
+def _focus_anchor_pane(tree: PaneNode, anchor_id: Optional[str]) -> None:
+    """把"当前程序"所在窗格的**当前标签**指向它。
+
+    真机 2026-12-05：标签页模式的 current 总是第一个 ✗ →
+    点 GPT-SoVITS 后窗格标题仍显示第一个程序（Ollama）✅
+    """
+    if not anchor_id:
+        return
+    try:
+        for pane in tree.panes():
+            if anchor_id in pane.programs:
+                pane.current = anchor_id
+                return
+    except (RuntimeError, AttributeError):
+        return
+
+
+def _build_tree_raw(
+    kind: str,
+    program_ids: Sequence[str],
+    primary_id: Optional[str] = None,
+) -> PaneNode:
     """按模板名生成布局树。
 
     kind 取值见 ``LAYOUT_KINDS``；无法识别的模板名按默认布局处理。
