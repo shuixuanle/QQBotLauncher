@@ -4,7 +4,7 @@
 > [`app/version.py`](app/version.py) 要一起改（`tools/check_repo_layout.py` 会断言一致性）。
 > 每条尽量写成「现象 → 根因 → 修法」，方便以后回查。
 
-## 未发布
+## 1.0.5 — 2026-12-06
 
 ### 新增
 
