@@ -1076,6 +1076,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except (OSError, ValueError):
         pass
 
+    if config.save_blocked_reason:
+        if self_test:
+            return 1  # load_config 已经打印了失败原因
+        QMessageBox.warning(None, "配置未载入，当前显示示例", config.save_blocked_reason)
+
     if self_test:
         print(describe_environment(config, theme_mode))
         problems = config.validate()

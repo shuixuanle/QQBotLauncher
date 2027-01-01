@@ -941,6 +941,8 @@ class BotConfig:
         self.load_warnings: List[str] = []
         #: 上次保存时的错误信息
         self.last_error: str = ""
+        # 没读到原件、又没有备份时，示例配置仅供查看，不能写回。
+        self.save_blocked_reason: str = ""
 
     # ---- 目录 ----
 
@@ -984,7 +986,9 @@ class BotConfig:
         )
 
     def copy(self) -> "BotConfig":
-        return BotConfig.from_dict(copy.deepcopy(self.to_dict()), path=self.path)
+        result = BotConfig.from_dict(copy.deepcopy(self.to_dict()), path=self.path)
+        result.save_blocked_reason = self.save_blocked_reason
+        return result
 
     # ---- 读写 ----
 
@@ -996,9 +1000,18 @@ class BotConfig:
         - 文件损坏：备份为 *.broken-<时间戳>，改用默认配置（不覆盖原文件内容以外的数据）
         """
         config_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
-        config = cls(path=config_path)
 
-        if not config_path.exists():
+        def read_only(reason: str) -> "BotConfig":
+            fallback = cls.from_dict(default_config_dict(), path=config_path)
+            fallback.save_blocked_reason = (
+                f"{reason}。为保护原文件，已暂停保存。请检查 {config_path} 后按 F6 重新载入。"
+            )
+            fallback.load_warnings.append(fallback.save_blocked_reason)
+            return fallback
+
+        try:
+            raw_text = config_path.read_text(encoding="utf-8-sig")
+        except FileNotFoundError:
             defaults = cls.from_dict(default_config_dict(), path=config_path)
             defaults.load_warnings.append("配置文件不存在，已生成默认配置：{}".format(config_path))
             if create_if_missing:
@@ -1006,30 +1019,35 @@ class BotConfig:
                 if not ok:
                     defaults.load_warnings.append(message)
             return defaults
+        except (OSError, UnicodeDecodeError) as exc:
+            return read_only(f"读取配置失败（{exc}）")
 
+        if not raw_text.strip():
+            return read_only("配置文件为空")
         try:
-            raw_text = config_path.read_text(encoding="utf-8-sig")
-        except OSError as exc:
-            fallback = cls.from_dict(default_config_dict(), path=config_path)
-            fallback.load_warnings.append("读取配置失败（{}），已使用默认配置。".format(exc))
-            return fallback
-
-        try:
-            data = json.loads(raw_text) if raw_text.strip() else {}
+            data = json.loads(raw_text)
         except json.JSONDecodeError as exc:
             backup = config_path.with_name(
                 "{}.broken-{}".format(config_path.name, _timestamp())
             )
+            # 同一秒内连续恢复时，不能把上次备份替换掉。
             try:
+                if backup.exists():
+                    backup = backup.with_name(f"{backup.name}-{uuid.uuid4().hex}")
                 config_path.replace(backup)
-                note = "配置 JSON 解析失败（{}），原文件已备份为 {}，并使用默认配置。".format(exc, backup.name)
-            except OSError:
-                note = "配置 JSON 解析失败（{}），已使用默认配置。".format(exc)
+            except OSError as error:
+                return read_only(f"配置 JSON 解析失败（{exc}），备份失败（{error}）")
             fallback = cls.from_dict(default_config_dict(), path=config_path)
-            fallback.load_warnings.append(note)
-            fallback.save()
+            fallback.load_warnings.append(
+                f"配置 JSON 解析失败（{exc}），原文件已备份为 {backup.name}，并使用默认配置。"
+            )
+            ok, message = fallback.save()
+            if not ok:
+                fallback.load_warnings.append(message)
             return fallback
 
+        if not isinstance(data, dict) or not isinstance(data.get("bots", []), list):
+            return read_only("配置应为 JSON 对象，bots 应为列表")
         config = cls.from_dict(data, path=config_path)
         if not config.bots:
             config.load_warnings.append("配置中没有机器人，已补充一个示例机器人。")
@@ -1041,6 +1059,9 @@ class BotConfig:
 
         返回 (是否成功, 错误信息)。
         """
+        if self.save_blocked_reason:
+            self.last_error = self.save_blocked_reason
+            return False, self.last_error
         target = Path(path) if path is not None else self.path
         self.path = target
         self.last_error = ""
