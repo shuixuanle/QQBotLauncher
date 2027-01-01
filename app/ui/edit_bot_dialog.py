@@ -853,14 +853,15 @@ class EditBotDialog(QDialog):
 
     def collect_bot(self) -> Bot:
         """把界面内容收集为 Bot 对象（不落盘）。"""
+        # 对话框没有机器人级目录、自启和备注控件；改名时要保留原值。
         bot = Bot(
             id=self._bot_id or new_id("bot"),
             name=self.bot_name_edit.text().strip() or "未命名机器人",
             qq=self.qq_edit.text().strip(),
-            working_dir="",
+            working_dir=self._source_bot.working_dir,
             enabled=bool(self.bot_enabled_box.isChecked()),
-            auto_start=False,
-            description=self._bot_description,
+            auto_start=self._source_bot.auto_start,
+            description=self._source_bot.description,
             programs=[],
         )
         for editor in self._editors:
@@ -961,6 +962,8 @@ class EditBotDialog(QDialog):
             return False, "未提供 BotConfig，无法写入 bots_config.json。"
 
         bot = self.collect_bot()
+        # 这里只替换或追加整项。写盘失败就还原列表，避免下次保存捎上已取消的修改。
+        previous = self.config.bots[:]
         index = self.config.index_of(bot.id)
         if index >= 0:
             self.config.bots[index] = bot
@@ -969,8 +972,10 @@ class EditBotDialog(QDialog):
         ok, message = self.config.save()
         if ok:
             # 配置写成功后再写本机偏好，避免"配置没存上但布局改了"
+            # 主窗口还要和打开对话框时的模板比较，不能提前重置初值。
             self.save_layout_preference()
-            self._initial_layout_kind = self.selected_layout_kind()
+        else:
+            self.config.bots[:] = previous
         return ok, message
 
 
@@ -1019,7 +1024,11 @@ def _selftest() -> int:
     config = _demo_config()
 
     # 1) 载入已有机器人
-    dialog = EditBotDialog(None, config, _demo_bot())
+    source = _demo_bot()
+    source.description = "原来的备注"
+    source.working_dir = "bots/example"
+    source.auto_start = True
+    dialog = EditBotDialog(None, config, source)
     print("[1] 程序数 =", len(dialog._editors), "| 列表行数 =", dialog.program_list.count())
     assert len(dialog._editors) == 2
     assert dialog.program_list.count() == 2
@@ -1066,17 +1075,33 @@ def _selftest() -> int:
     print("[5] 校验问题数 =", len(dialog.validate()))
 
     # 6) 写入 bots_config.json（写到临时路径，避免污染项目配置）
-    config.path = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "_selftest_bots_config.json"
-    )
-    ok, message = dialog.apply_and_save()
-    print("[6] 保存结果 =", ok, message)
-    assert ok, message
-    assert os.path.isfile(str(config.path))
-    reloaded = BotConfig.load(config.path, create_if_missing=False)
-    assert len(reloaded.bots) == 1
-    assert len(reloaded.bots[0].programs) == 2
-    os.remove(str(config.path))
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from unittest.mock import patch
+
+    with TemporaryDirectory() as tmp:
+        config.path = Path(tmp) / "bots_config.json"
+        ok, message = dialog.apply_and_save()
+        print("[6] 保存结果 =", ok, message)
+        assert ok, message
+        assert config.path.is_file()
+        reloaded = BotConfig.load(config.path, create_if_missing=False)
+        assert len(reloaded.bots) == 1
+        saved_bot = reloaded.bots[0]
+        assert len(saved_bot.programs) == 2
+        assert saved_bot.description == source.description
+        assert saved_bot.working_dir == source.working_dir
+        assert saved_bot.auto_start is True
+
+        # 写失败后点取消，不能让下次保存把失败的编辑或新建也带进去。
+        before = config.to_dict()
+        for existing in (None, saved_bot):
+            pending = EditBotDialog(None, config, existing)
+            pending.bot_name_edit.setText("不应写入")
+            with patch.object(config, "save", return_value=(False, "文件被占用")):
+                assert not pending.apply_and_save()[0]
+            pending.reject()
+            assert config.to_dict() == before
 
     # 7) 布局模板下拉（N4）：只写 QSettings，不改配置格式
     print("[7] 布局模板下拉")
@@ -1108,7 +1133,11 @@ def _selftest() -> int:
             saved, settings.value(key_tree)))
         assert str(saved) == layout_model.KIND_H_RIGHT_V
         assert settings.value(key_tree) is None, "选模板时必须清掉自定义树"
-        assert dialog.layout_template_applied() is False, "保存后应视为已同步"
+        assert dialog.layout_template_applied(), "主窗口还需要根据变更刷新布局"
+        reopened = EditBotDialog(None, reloaded, saved_bot)
+        assert reopened.selected_layout_kind() == layout_model.KIND_H_RIGHT_V
+        assert not reopened.layout_template_applied(), "重新打开后应视为已同步"
+        reopened.close()
 
         # ③ 选回「自动」→ 两个键都该被删掉
         dialog.layout_combo.setCurrentIndex(0)
