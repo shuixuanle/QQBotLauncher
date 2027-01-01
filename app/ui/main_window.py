@@ -2832,6 +2832,11 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
     def _reload_config_in_place(self) -> None:
         """重新从磁盘读取配置，并把结果同步回已打开的窗口与左侧列表。"""
         reloaded = BotConfig.load(self.config.path, create_if_missing=True)
+        if reloaded.save_blocked_reason:
+            # 短暂读不到文件时保留现有窗口，避免运行中的机器人从列表消失。
+            self.config.save_blocked_reason = reloaded.save_blocked_reason
+            QMessageBox.warning(self, "配置未载入，已保留当前列表", reloaded.save_blocked_reason)
+            return
         self.config = reloaded
         for bot_id, tab in list(self._tabs.items()):
             bot = reloaded.get_bot(bot_id)
@@ -2850,7 +2855,8 @@ class MainWindow(ToolbarMixin, LayoutMenuMixin, NavPanelMixin,
     def reload_config(self) -> None:
         """手动重新载入配置。"""
         self._reload_config_in_place()
-        self.statusBar().showMessage("已重新载入 {}".format(self.config.path), 5000)
+        if not self.config.save_blocked_reason:
+            self.statusBar().showMessage("已重新载入 {}".format(self.config.path), 5000)
 
     def open_config_file(self) -> None:
         """用系统默认程序打开 bots_config.json。"""
