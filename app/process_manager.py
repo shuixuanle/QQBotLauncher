@@ -385,9 +385,10 @@ class ProcessManager(QObject):
         return self._entries.get(key)
 
     def is_running(self, key: str) -> bool:
-        """该 key 对应的进程是否仍在运行。"""
+        """是否正在运行或等待重启（此时仍可按停止）。"""
         entry = self._entries.get(key)
-        return bool(entry and entry.is_running)
+        # 重启空档也要能被「停止当前」和「停止全部」找到。
+        return bool(entry and (entry.is_running or entry.restart_pending))
 
     def pid(self, key: str) -> int:
         """该 key 对应进程的 PID，未运行时为 0。"""
@@ -401,7 +402,7 @@ class ProcessManager(QObject):
             return self.STATE_IDLE
         if entry.stopping:
             return self.STATE_STOPPING
-        if entry.starting:
+        if entry.starting or entry.restart_pending:
             return self.STATE_STARTING
         if entry.is_running:
             return self.STATE_RUNNING
@@ -412,8 +413,8 @@ class ProcessManager(QObject):
         return list(self._entries.keys())
 
     def running_keys(self) -> List[str]:
-        """仍在运行的 key。"""
-        return [key for key, entry in self._entries.items() if entry.is_running]
+        """运行或等待重启的 key，供批量停止使用。"""
+        return [key for key in self._entries if self.is_running(key)]
 
     @property
     def running_count(self) -> int:
@@ -786,23 +787,26 @@ class ProcessManager(QObject):
         entry.stopping = False
         self._emit("process_finished", key, int(exit_code), status_text, expected)
 
-        if restart_pending:
+        if restart_pending and entry.restart_pending:
             program = self._lookup_program(entry)
             base_dir = self._base_dir_cache.get(key, entry.cwd or os.getcwd())
             display_name = entry.display_name
-            entry.restart_pending = False
             if program is None:
+                entry.restart_pending = False
                 self._log(key, "缺少程序配置，已取消重启。")
                 self._emit("process_error", key, "缺少程序配置，已取消重启")
             else:
-                self._entries.pop(key, None)
-                self._dispose(entry)
+                # 保留旧记录到真正启动，期间停止可取消，手动启动可替换它。
+                def _restart() -> None:
+                    if self._entries.get(key) is not entry or not entry.restart_pending:
+                        return
+                    entry.restart_pending = False
+                    if not self._shutting_down:
+                        self.start(key, program, base_dir, display_name)
+
                 self._log(key, "正在重启 {}…".format(display_name))
                 self._emit("state_changed", key, self.STATE_STARTING, "正在重启…")
-                QTimer.singleShot(
-                    300,
-                    lambda k=key, p=program, b=base_dir, n=display_name: self.start(k, p, b, n),
-                )
+                QTimer.singleShot(300, _restart)
 
     def _on_error_occurred(self, key: str, error) -> None:
         entry = self._entries.get(key)
@@ -861,20 +865,26 @@ class ProcessManager(QObject):
         "未在运行，直接启动"的分支时才会碰巧成功）。
         """
         entry = self._entries.get(key)
-        if entry is None or not entry.is_running:
+        if entry is None:
             return False
+
+        cancel_restart = entry.restart_pending and not keep_restart_pending
+        if not keep_restart_pending:
+            entry.restart_pending = False
+        if not entry.is_running:
+            if cancel_restart:
+                self._emit("state_changed", key, self.STATE_STOPPED, "已取消重启")
+            return cancel_restart
 
         pid = entry.pid
         entry.stopping = True
-        if not keep_restart_pending:
-            entry.restart_pending = False
         self._emit("state_changed", key, self.STATE_STOPPING, "正在停止…")
         self._log(key, "正在停止 {}（PID {}）…".format(entry.display_name, pid or "未知"))
 
         #  程序级"优雅停止"命令（可选 ✅）
         #  真机 2026-12-05：Tomcat 直接 taskkill 会绕过 shutdown hook ✗ →
         #  偶发 8005 / 8082 端口占用 ✗；先跑 catalina.bat stop / stop-bot.bat ✅
-        if self._run_stop_command(key, entry, pid):
+        if not force and self._run_stop_command(key, entry, pid):
             return True
 
         if os.name == "nt" and pid:
@@ -925,16 +935,23 @@ class ProcessManager(QObject):
         except (AttributeError, RuntimeError):
             pass
 
+        # 程序重启会复用 key。两个兜底回调只允许处理原来的进程一次。
+        def _fallback() -> None:
+            if self._entries.get(key) is entry and key not in self._kill_timers:
+                self._kill_if_running(key, pid)
+
         def _finish(exit_code: int, _status) -> None:
+            runner.deleteLater()
             self._log(key, "[停止命令] 结束（退出码 {}），等 2 秒看它是否自己退出 ✅".format(exit_code))
-            QTimer.singleShot(2000, lambda: self._kill_if_running(key, pid))
+            QTimer.singleShot(2000, _fallback)
 
         runner.finished.connect(_finish)
         runner.start()
         if not runner.waitForStarted(3000):
+            runner.deleteLater()
             self._log(key, "[停止命令] 启动失败 ✗ → 改为直接 taskkill ✅")
             return False
-        QTimer.singleShot(20000, lambda: self._kill_if_running(key, pid))
+        QTimer.singleShot(20000, _fallback)
         return True
 
     def _kill_if_running(self, key: str, pid: Optional[int]) -> None:
@@ -942,15 +959,15 @@ class ProcessManager(QObject):
         entry = self._entries.get(key)
         if entry is None or not entry.is_running:
             return
+        pid = entry.pid or pid
         if os.name == "nt" and pid:
             self._taskkill_async(key, pid, force=False)
-            self._schedule_force_kill(key, pid, 4000)
         else:
             try:
                 entry.process.terminate()
             except (RuntimeError, AttributeError):
                 pass
-
+        self._schedule_force_kill(key, pid, 4000)
 
     def kill(self, key: str) -> bool:
         """强制结束进程树（taskkill /T /F）。"""
