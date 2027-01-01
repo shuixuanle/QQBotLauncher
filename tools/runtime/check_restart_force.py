@@ -247,7 +247,7 @@ def main() -> int:
     check("  stop() 先跑停止命令，再 taskkill",
           "_run_stop_command(" in _pm and "_kill_if_running(" in _pm)
     check("  停止命令跑完等 2 秒再兜底",
-          "QTimer.singleShot(2000, lambda: self._kill_if_running(key, pid))" in _pm)
+          "QTimer.singleShot(2000, _fallback)" in _pm)
     _dlg = (ROOT / "app" / "ui" / "edit_bot_dialog.py").read_text(encoding="utf-8")
     check("  编辑对话框有「停止命令」输入框",
           "停止命令：" in _dlg and "stop_command_edit" in _dlg)
